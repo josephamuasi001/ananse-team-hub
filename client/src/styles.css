@@ -1,0 +1,930 @@
+/* ANANSE Team Hub. Forked from the team's Choply hub; ANANSE additions are at the end.
+   VOICE: calm, practical team hub; every task says what "done" means
+   IDEA: Kweku Ananse spins the web: each member's thread, climbed task by task
+   COLOUR and TYPE: cassava-leaf green lead, kente gold support, teal for "done"; Baloo 2 + Nunito Sans
+   (the variable names --pepper and --palm are kept from the fork: pepper = lead colour, palm = gold) */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0f1511);--ink:light-dark(#16201a,#eaf2ec);--soft:light-dark(#5b6a60,#a9b8ad);
+--line:light-dark(#e3e8df,#26302a);--card:light-dark(#f8faf6,#18201b);--pepper:light-dark(#1d6b3c,#5fcf8a);
+--pepper-ink:#fff;--palm:light-dark(#e3a008,#f5c23a);--palm-soft:light-dark(#fff4cf,#3a2f12);--ok:light-dark(#0b7a75,#4fd1c1)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Nunito Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Baloo 2",system-ui,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,50px);font-weight:800}h2{font-size:clamp(24px,3vw,32px);font-weight:700}h3{font-size:20px;font-weight:700}
+a{color:inherit}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}
+.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:10px max(5vw,16px);max-width:none}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-family:"Baloo 2";font-weight:800;font-size:22px}
+.brand i{width:34px;height:34px;border-radius:50%;background:var(--pepper);display:grid;place-items:center;color:#fff;font-style:normal}
+.brand small{font:600 14px "Nunito Sans";color:var(--soft)}
+nav.views{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
+nav.views a{text-decoration:none;padding:10px 16px;border-radius:999px;font-weight:700;min-height:44px;display:inline-flex;align-items:center}
+nav.views a[aria-current=page]{background:var(--ink);color:var(--bg)}
+nav.views a:focus-visible,button:focus-visible,input:focus-visible,.chip:focus-visible{outline:3px solid var(--palm);outline-offset:2px}
+[data-view]{display:none}[data-view].on{display:block}
+.lede{color:var(--soft);font-size:17px;max-width:62ch;margin:12px 0 0}
+.sync{font-size:14px;color:var(--soft);display:flex;align-items:center;gap:8px;margin-top:14px}
+.sync b{width:9px;height:9px;border-radius:50%;background:var(--soft)}.sync.live b{background:var(--ok)}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:clamp(24px,4vw,56px);align-items:start}
+.big{font:800 clamp(64px,10vw,112px)/0.9 "Baloo 2";color:var(--pepper)}
+.big small{font-size:.35em;color:var(--soft);font-weight:700}
+.meter{height:12px;border-radius:99px;background:var(--line);overflow:hidden}.meter span{display:block;height:100%;background:var(--pepper);border-radius:99px;transition:width .4s}
+.board{display:grid;gap:12px}
+.mcard{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;padding:14px 16px;border:1px solid var(--line);border-radius:18px;background:var(--card);text-decoration:none}
+.mcard:hover{border-color:var(--pepper)}
+.av{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font:800 17px "Baloo 2";background:var(--palm-soft);color:var(--ink)}
+.mcard .meta{font-size:14px;color:var(--soft)}.mcard .meter{margin-top:8px;height:8px}
+.pct{font:800 24px "Baloo 2";white-space:nowrap}
+.cta{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-top:28px;padding:20px 22px;border-radius:20px;background:var(--pepper);color:var(--pepper-ink);text-decoration:none}
+.cta h3{color:#fff}.cta span{font-weight:700}
+/* member page */
+.back{display:inline-flex;align-items:center;min-height:44px;font-weight:700;text-decoration:none;color:var(--soft)}
+.mhead{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin:8px 0 6px}
+.mhead .av{width:72px;height:72px;font-size:26px;background:var(--pepper);color:#fff}
+.tag{display:inline-block;padding:2px 10px;border-radius:99px;background:var(--palm-soft);font-size:14px;font-weight:700;white-space:nowrap}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);margin-top:28px}
+.box{border:1px solid var(--line);border-radius:20px;padding:20px 22px;background:var(--card)}
+.box h3{margin-bottom:10px}
+ul.plain{margin:0;padding-left:20px}ul.plain li{margin:6px 0}
+.study{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.study a{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center;padding:12px 14px;border-radius:14px;border:1px solid var(--line);text-decoration:none;background:var(--bg);min-height:44px}
+.study a:hover{border-color:var(--pepper)}
+.play{width:36px;height:26px;border-radius:7px;background:var(--pepper);display:grid;place-items:center}
+.play.s{background:var(--soft)}
+.play::after{content:"";border-left:9px solid #fff;border-top:6px solid transparent;border-bottom:6px solid transparent;margin-left:2px}
+.study small{display:block;color:var(--soft);font-size:14px}
+.note{font-size:14px;color:var(--soft);margin:12px 0 0}
+.week{margin-top:16px}.week h4{margin:0 0 6px;font:700 15px "Nunito Sans";color:var(--soft)}
+.chk{display:flex;gap:12px;align-items:flex-start;padding:9px 4px;border-bottom:1px solid var(--line);cursor:pointer;min-height:44px}
+.chk input{appearance:none;width:24px;height:24px;flex:none;border:2px solid var(--soft);border-radius:7px;margin:0;display:grid;place-items:center;cursor:pointer;background:var(--bg)}
+.chk input:checked{background:var(--ok);border-color:var(--ok)}
+.chk input:checked::after{content:"";width:6px;height:11px;border:solid #fff;border-width:0 3px 3px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.chk input:checked+span{text-decoration:line-through;color:var(--soft)}
+.chk .who{margin-left:auto;font-size:13px;font-weight:700;color:var(--soft);white-space:nowrap}
+/* roadmap */
+.weeks{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;margin-top:24px}
+.wcol{border-top:6px solid var(--palm);padding-top:12px}
+.wcol h3{font-size:18px}.wcol p{margin:2px 0 8px;font-size:14px;color:var(--soft)}
+.wcol .chk{font-size:15px;display:grid;grid-template-columns:24px minmax(0,1fr);gap:4px 10px}.wcol .chk .who{grid-column:2;margin-left:0}
+.legend{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+/* designs */
+.picker{display:flex;gap:8px;flex-wrap:wrap;margin:20px 0 8px}
+.chip{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:10px 16px;font:700 15px "Nunito Sans";min-height:44px;cursor:pointer}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.railwrap{position:relative}
+.rail{display:flex;gap:28px;overflow-x:auto;scroll-snap-type:x mandatory;padding:12px 4px 24px;scrollbar-width:thin}
+.slot{flex:none;scroll-snap-align:center;display:grid;gap:12px;justify-items:center;width:300px}
+.slot figcaption{text-align:center;max-width:280px;font-size:15px}.slot figcaption b{display:block;font-family:"Baloo 2";font-size:19px}
+figure{margin:0}
+.arrows{display:flex;gap:8px;justify-content:flex-end}
+.arrows button{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:20px;cursor:pointer}
+/* phone mock-ups: always light, like the shipped product */
+.phone{width:290px;height:600px;border-radius:38px;border:10px solid #1c1714;background:#fff;color:#1c1714;overflow:hidden;position:relative;font-size:13px;box-shadow:0 18px 40px -18px #0006}
+.phone .sb{height:26px;display:flex;justify-content:space-between;padding:6px 18px 0;font-size:13px;font-weight:700}
+.pg{padding:6px 14px 70px;height:calc(100% - 26px);overflow:hidden}
+.pg h5{font:800 22px/1.1 "Baloo 2";margin:4px 0 8px}
+.logo{font:800 20px "Baloo 2";color:#1d6b3c}
+.srch{display:flex;align-items:center;gap:8px;background:#f4efea;border-radius:14px;padding:10px 12px;color:#7a6d64;margin:8px 0 10px}
+.srch::before{content:"";width:11px;height:11px;border:2px solid #7a6d64;border-radius:50%}
+.pills{display:flex;gap:6px;overflow:hidden;margin-bottom:12px}
+.pills span{flex:none;padding:6px 10px;border-radius:99px;background:#f4efea;font-weight:700}
+.pills span.a{background:#1d6b3c;color:#fff}
+.lbl{font-weight:800;margin:6px 0}
+.feat{display:flex;gap:10px;overflow:hidden}
+.fc{flex:none;width:150px;border-radius:16px;overflow:hidden;border:1px solid #eee}
+.fc .th{height:84px;border-radius:0}.fc div.t{padding:7px 9px}
+.th{border-radius:12px;background:radial-gradient(circle at 50% 55%,#fff 0 30%,transparent 31%),radial-gradient(circle at 50% 55%,var(--f,#e8962e) 0 42%,#fff 43% 47%,transparent 48%),var(--g,#fbe3c4)}
+.row{display:grid;grid-template-columns:56px minmax(0,1fr);gap:10px;padding:9px 0;border-bottom:1px solid #f0eae4;align-items:center}
+.row .th{height:56px}
+.mut{color:#7a6d64}.open{color:#1f7a4a;font-weight:800}.shut{color:#b23a2a;font-weight:800}
+.tabs{position:absolute;bottom:0;left:0;right:0;height:58px;border-top:1px solid #eee;background:#fff;display:grid;grid-template-columns:repeat(4,1fr);text-align:center;font-weight:700;font-size:13px;padding-top:8px}
+.tabs span::before{content:"";display:block;width:18px;height:18px;margin:0 auto 3px;border-radius:6px;background:#e4dcd4}
+.tabs span.a{color:#1d6b3c}.tabs span.a::before{background:#1d6b3c}
+.dhero{height:150px;margin:-6px -14px 10px;background:radial-gradient(circle at 50% 60%,#fff 0 18%,transparent 19%),radial-gradient(circle at 50% 60%,#f0a63a 0 30%,#fff 31% 34%,transparent 35%),linear-gradient(#f9d9a8,#f3c27e)}
+.btns{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0}
+.btns span{text-align:center;padding:9px 4px;border-radius:12px;background:#f4efea;font-weight:800}.btns span.a{background:#1d6b3c;color:#fff}
+.menu div{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px dashed #e6ddd4}
+.menu b{white-space:nowrap}
+.mapbox{margin:0 -14px;height:330px}
+.sheet{position:absolute;left:10px;right:10px;bottom:66px;background:#fff;border-radius:18px;padding:10px;box-shadow:0 8px 24px -8px #0005;display:grid;grid-template-columns:56px minmax(0,1fr);gap:10px;align-items:center}
+.sheet .th{height:56px}
+.fld{background:#f4efea;border-radius:12px;padding:10px 12px;color:#7a6d64;margin:6px 0}
+.fld.tall{height:64px}
+.send{background:#1d6b3c;color:#fff;text-align:center;padding:10px;border-radius:12px;font-weight:800;margin-top:8px}
+.team{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 10px}.team span{padding:4px 8px;border-radius:99px;background:#fff4cf;font-weight:700}
+.sample{font-size:14px;color:var(--soft);margin-top:4px}
+/* stack + milestones + videos */
+.stack{margin-top:28px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px}
+.flow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.flow div{flex:1 1 140px;border:1px solid var(--line);border-radius:16px;padding:12px 14px;background:var(--card)}
+.flow div b{display:block;font-family:"Baloo 2";font-size:19px}.flow div small{color:var(--soft);font-size:14px}
+.flow i{font-style:normal;color:var(--pepper);font-weight:800;font-size:20px}
+.later{border:2px dashed var(--palm);border-radius:16px;padding:12px 16px}
+.later b{font-family:"Baloo 2";font-size:19px}.later p{margin:4px 0 0;color:var(--soft);font-size:15px}
+.miles{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:12px;margin-top:24px}
+.mile{border-radius:16px;padding:14px;background:var(--card);border:1px solid var(--line);display:grid;gap:6px;align-content:start}
+.mile .n{font:800 15px "Nunito Sans";color:var(--soft)}.mile b{font-family:"Baloo 2";font-size:18px;line-height:1.1}
+.mile small{font-size:14px;color:var(--soft)}.mile .meter{height:8px}
+.mile.done{border-color:var(--ok)}.mile.done .meter span{background:var(--ok)}
+.mile.future{border:2px dashed var(--palm);background:transparent}
+.st{font-size:13px;font-weight:800}.st.d{color:var(--ok)}.st.p{color:var(--pepper)}
+.wcol h3 small{font:700 14px "Nunito Sans";color:var(--pepper);display:block}
+.vrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center}
+.vbtn{min-height:44px;min-width:112px;border-radius:99px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:700 14px "Nunito Sans";cursor:pointer;padding:0 12px;white-space:nowrap}
+.vbtn[data-s="1"]{background:var(--palm-soft);border-color:var(--palm)}
+.vbtn[data-s="2"]{background:var(--ok);border-color:var(--ok);color:#fff}
+.vstat{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;color:var(--soft);margin-top:4px}
+@media(max-width:1000px){.miles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){.stack{grid-template-columns:minmax(0,1fr)}.miles{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.vrow{grid-template-columns:minmax(0,1fr)}}
+footer{color:var(--soft);font-size:14px;border-top:1px solid var(--line)}
+@media(max-width:1000px){.weeks{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){.hero,.cols{grid-template-columns:minmax(0,1fr)}.weeks{grid-template-columns:minmax(0,1fr)}nav.views{margin-left:0;width:100%}nav.views a{padding:10px 12px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+
+/* v3 additions */
+.trio{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:20px;max-width:900px;margin-top:14px}
+.gitgrid{display:grid;gap:8px}
+.grow{display:grid;grid-template-columns:minmax(0,1fr) auto 72px;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.grow small{display:block;font-size:13px;color:var(--soft)}
+.ctr{display:flex;align-items:center;gap:6px}
+.ctr button{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:800 20px "Nunito Sans";cursor:pointer}
+.ctr b{min-width:28px;text-align:center;font:800 22px "Baloo 2"}
+.grow em{font-style:normal;font-size:13px;font-weight:800;color:var(--pepper);text-align:right;white-space:nowrap}.grow em.ok{color:var(--ok)}
+.cw{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:18px}
+.cw label{font-weight:800}
+.cw select{min-height:44px;font:700 16px "Nunito Sans";border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 12px}
+.miles{grid-template-columns:repeat(7,minmax(0,1fr))}
+.grp{padding:9px 4px;border-bottom:1px solid var(--line);font-size:15px}
+.grp .dots{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.grp label{cursor:pointer;position:relative}
+.grp input{position:absolute;opacity:0;width:1px;height:1px}
+.grp i{font:800 12px "Nunito Sans";font-style:normal;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--soft);color:var(--soft)}
+.grp input:checked+i{background:var(--ok);border-color:var(--ok);color:#fff}
+.grp input:focus-visible+i{outline:3px solid var(--palm);outline-offset:2px}
+.tbl{width:100%;border-collapse:collapse;font-size:15px}
+.tbl th{text-align:left;font-size:14px;color:var(--soft);padding:6px 8px 6px 0;border-bottom:1px solid var(--line)}
+.tbl td{padding:8px 8px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.gteam{display:grid;gap:8px;margin-top:14px}
+.gteam a{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:12px;border:1px solid var(--line);text-decoration:none;font-size:15px}
+.gteam a span{color:var(--soft)}.gteam a.ok{border-color:var(--ok)}.gteam a.ok b::after{content:" ✓";color:var(--ok)}
+code{font-size:.9em;background:var(--palm-soft);padding:1px 5px;border-radius:6px}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:#f4efea;border-radius:12px;padding:4px;margin-bottom:8px;text-align:center;font-weight:800}
+.seg span{padding:7px;border-radius:9px}.seg span.a{background:#fff;box-shadow:0 1px 4px #0002}
+.crud{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #f0eae4}
+.crud small{color:#7a6d64;font-size:13px}.crud em{font-style:normal;font-weight:800;font-size:13px;padding:5px 8px;border-radius:8px;background:#f4efea}.crud em.x{color:#b23a2a}
+@media(max-width:1000px){.miles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){.miles{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.grow{grid-template-columns:minmax(0,1fr) auto}.grow em{grid-column:1/-1;text-align:left}}
+
+/* ---- Team-hub additions (not in the reference): log in, register, locked controls ---- */
+#root{min-height:100vh;display:flex;flex-direction:column}#root main{flex:1}
+nav.views .navbtn{border:0;background:none;color:inherit;font:inherit;font-weight:700;padding:10px 16px;border-radius:999px;min-height:44px;cursor:pointer}
+nav.views .navbtn:hover,nav.views a.me:hover{background:var(--card)}
+nav.views a.me{color:var(--soft)}
+.note.lock a{color:var(--pepper);font-weight:800}
+.chk:has(input:disabled),.grp label:has(input:disabled){cursor:default}
+.chk input:disabled,.grp input:disabled+i{cursor:not-allowed}
+.ctr button:disabled,.vbtn:disabled,.cw select:disabled{cursor:not-allowed;opacity:.55}
+.vbtn[data-s="2"]:disabled{opacity:.8}
+.form{display:grid;gap:16px;max-width:460px;margin-top:24px}
+.form label{display:grid;gap:6px;font-weight:800}
+.form label small{font-weight:600;font-size:14px;color:var(--soft)}
+.form input,.form select{min-height:44px;font:600 16px "Nunito Sans";border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px;width:100%}
+.form input:focus-visible,.form select:focus-visible{outline:3px solid var(--palm);outline-offset:2px}
+.btn{min-height:48px;border:0;border-radius:99px;background:var(--pepper);color:var(--pepper-ink);font:800 17px "Nunito Sans";padding:0 22px;cursor:pointer}
+.btn:disabled{opacity:.6;cursor:wait}
+.err{margin:0;color:var(--pepper);font-weight:700}
+
+/* ---- Buttons and links shared by the new pages ---- */
+.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+.btn.sm{min-height:40px;font-size:15px;padding:0 16px}
+.btn.ghost{background:transparent;color:var(--pepper);box-shadow:inset 0 0 0 2px var(--pepper)}
+.linkbtn{border:0;background:none;padding:0;min-height:40px;color:var(--pepper);font:800 15px "Nunito Sans";cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.linkbtn.danger{color:var(--soft)}
+.okmsg{margin:0;color:var(--ok);font-weight:700}
+kbd{font:700 13px "Nunito Sans";padding:1px 6px;border-radius:6px;border:1px solid var(--line);background:var(--card)}
+
+/* ---- Notifications: bell, banner ---- */
+.bellwrap{position:relative;display:inline-flex}
+nav.views .bell{font-size:19px;padding:10px 12px;position:relative}
+.badge{position:absolute;top:2px;right:0;min-width:19px;height:19px;padding:0 5px;border-radius:99px;background:var(--pepper);color:#fff;font:800 12px/19px "Nunito Sans";text-align:center}
+.badge.quiet{background:var(--soft)}
+.bellpanel{position:absolute;right:0;top:calc(100% + 8px);width:min(360px,92vw);background:var(--bg);border:1px solid var(--line);border-radius:18px;box-shadow:0 18px 40px -18px #0006;padding:14px 16px;z-index:20;display:grid;gap:10px}
+.bellpanel h4{margin:0;font:800 15px "Nunito Sans";color:var(--soft)}
+.bellitem{display:grid;gap:4px;padding:10px 0;border-bottom:1px solid var(--line)}
+.bellitem .when{font-size:14px;color:var(--soft)}
+.bellitem em,.ebanner em,.evtop em{font-style:normal;font-weight:800;color:var(--pepper)}
+.bellitem em.live,.evtop em.live{color:var(--ok)}
+.bellitem .acts{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:4px}
+.belllink{font-weight:800;color:var(--pepper);text-decoration:none}
+.ebanner{background:var(--palm-soft);border-bottom:1px solid var(--line)}
+.ebanner.live{background:color-mix(in srgb,var(--ok) 16%,var(--bg))}
+.ebanner .wrap{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;padding:8px max(5vw,16px);max-width:none}
+.eb-txt{flex:1 1 320px;font-size:15px}
+.eb-acts{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.eb-x{border:0;background:none;color:inherit;font-size:24px;line-height:1;width:44px;height:44px;border-radius:50%;cursor:pointer}
+.eb-x:hover{background:var(--line)}
+
+/* ---- Meetings page ---- */
+.livedot{display:inline-block;margin:0 6px 0 4px;width:10px;height:10px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 4px color-mix(in srgb,var(--ok) 25%,transparent);vertical-align:middle}
+.roombox .feats{margin:16px 0 0}
+.evlist{display:grid;gap:12px}
+.evcard{border:1px solid var(--line);border-radius:16px;padding:14px 16px;background:var(--bg);display:grid;gap:4px}
+.evcard.live{border-color:var(--ok)}
+.evtop{display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:14px}
+.evtitle{font-family:"Baloo 2";font-size:19px;line-height:1.15}
+.evwhen{color:var(--soft);font-size:15px}
+.evdetails{margin:4px 0 0;font-size:15px}
+.evacts{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;margin-top:8px}
+.evby{margin-left:auto;font-size:13px;color:var(--soft)}
+.evform{max-width:none;margin:0}
+.evform h3{margin:0}
+.frow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@media(max-width:760px){.frow{grid-template-columns:1fr 1fr}}
+.form textarea{font:600 16px "Nunito Sans";border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:10px 12px;width:100%;resize:vertical}
+.form label.inline{display:flex;align-items:center;gap:10px;font-weight:700}
+.form label.inline input{width:22px;min-height:22px;accent-color:var(--ok)}
+
+/* ---- Meeting room ---- */
+.lobby{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);margin-top:24px;align-items:start}
+.lobbyprev{aspect-ratio:16/9}
+.lobbyside{display:grid;gap:16px;align-content:start}
+.lobbybtns{display:flex;gap:8px;flex-wrap:wrap}
+@media(max-width:760px){.lobby{grid-template-columns:minmax(0,1fr)}}
+.meet{--mbg:#15110e;--mtile:#2e2620;--mink:#f4ece4;--msoft:#b8aba0;background:var(--mbg);color:var(--mink);flex:1;min-height:440px;display:grid;grid-template-rows:auto minmax(0,1fr) auto;position:relative}
+.meet-top{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;padding:10px 16px;font-size:15px}
+.meet-top b{font-family:"Baloo 2";font-size:19px}
+.mt-meta{color:var(--msoft)}
+.mt-rec{background:#1d6b3c;color:#fff;font-weight:800;border-radius:99px;padding:3px 12px;font-size:14px}
+.mt-hands{background:#3a2f12;color:#f5c23a;font-weight:800;border-radius:99px;padding:3px 12px;font-size:14px}
+.mt-right{margin-left:auto;display:flex;gap:16px;align-items:center}
+.meet .linkbtn{color:#ff8a70}
+.meet-main{display:flex;min-height:0;padding:0 12px 8px;gap:12px}
+.stage{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px;min-height:0}
+.gallery{flex:1;display:grid;gap:10px;min-height:0;grid-template-columns:repeat(var(--cols,1),minmax(0,1fr));grid-auto-rows:minmax(0,1fr)}
+.gallery.n2{--cols:2}.gallery.n3,.gallery.n4{--cols:2}.gallery.n5,.gallery.n6{--cols:3}.gallery.n7,.gallery.n8,.gallery.n9{--cols:3}
+.stage.spot{flex-direction:row}
+.stage.spot .spotlight{flex:1;min-width:0;display:flex}
+.stage.spot .gallery{flex:0 0 220px;grid-template-columns:minmax(0,1fr);grid-auto-rows:150px;overflow-y:auto;align-content:start}
+@media(max-width:760px){.gallery{--cols:1!important}.gallery.n2,.gallery.n3,.gallery.n4{--cols:2!important}.stage.spot{flex-direction:column}.stage.spot .gallery{flex:0 0 120px;grid-auto-flow:column;grid-auto-columns:160px;grid-template-columns:none;grid-auto-rows:minmax(0,1fr);overflow-x:auto}}
+.mtile{position:relative;background:var(--mtile,#2e2620);border-radius:16px;overflow:hidden;min-height:0;display:grid;place-items:center;color:#f4ece4}
+.mtile.mbig{flex:1}
+.mtile video{width:100%;height:100%;object-fit:contain;background:#000;display:block}
+.mtile video.mirror{transform:scaleX(-1)}
+.mtile video.off{position:absolute;inset:0;opacity:0;pointer-events:none}
+.mav{position:absolute;inset:0;display:grid;place-items:center;background:var(--mtile,#2e2620)}
+.mav span{width:clamp(56px,22%,120px);aspect-ratio:1;border-radius:50%;background:#1d6b3c;color:#fff;display:grid;place-items:center;font:800 clamp(20px,3vw,40px) "Baloo 2"}
+.mname{position:absolute;left:8px;bottom:8px;background:#0009;color:#fff;border-radius:8px;padding:3px 10px;font:700 14px "Nunito Sans";max-width:calc(100% - 16px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mhand{position:absolute;top:8px;left:8px;background:#f5c23a;border-radius:10px;padding:2px 8px;font-size:22px;animation:wave 1s ease-in-out 2}
+.mshare{position:absolute;top:8px;right:8px;background:#1f7a4a;color:#fff;border-radius:8px;padding:2px 8px;font:800 12px "Nunito Sans"}
+.mconn{position:absolute;top:8px;right:8px;background:#0009;color:#fff;border-radius:8px;padding:2px 8px;font:700 12px "Nunito Sans"}
+.mreact{position:absolute;right:14px;bottom:14px;font-size:44px;animation:floatup 3s ease-out forwards;pointer-events:none}
+@keyframes floatup{0%{transform:translateY(10px) scale(.6);opacity:0}15%{transform:translateY(0) scale(1.1);opacity:1}80%{opacity:1}100%{transform:translateY(-60px);opacity:0}}
+@keyframes wave{50%{transform:rotate(18deg)}}
+.selfshare{text-align:center;padding:24px}.selfshare b{font:800 22px "Baloo 2";display:block}.selfshare p{color:#b8aba0;margin:6px 0 16px}
+.mpanel{flex:0 0 320px;background:#f4ece4;color:#1c1714;border-radius:16px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.mp-head{display:flex;align-items:center;justify-content:space-between;padding:8px 8px 8px 16px;border-bottom:1px solid #e4dcd4}
+.chatlist{flex:1;overflow-y:auto;padding:12px 16px;display:grid;gap:10px;align-content:start}
+.cmsg{font-size:15px}.cmsg time{font-size:12px;color:#7a6d64}.cmsg p{margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.cmsg.me b{color:#1d6b3c}
+.chatform{display:flex;gap:8px;padding:10px;border-top:1px solid #e4dcd4}
+.chatform input{flex:1;min-height:40px;border-radius:10px;border:1px solid #d8cfc6;padding:0 10px;font:600 15px "Nunito Sans";background:#fff;color:#1c1714}
+.plist{list-style:none;margin:0;padding:8px 16px;display:grid;gap:4px;overflow-y:auto}
+.plist li{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid #e4dcd4}
+.pav{width:32px;height:32px;border-radius:50%;background:#fff4cf;display:grid;place-items:center;font:800 13px "Baloo 2";flex:none}
+.picons{margin-left:auto;white-space:nowrap}
+@media(max-width:900px){.mpanel{position:absolute;right:8px;top:56px;bottom:92px;width:min(340px,calc(100% - 16px));z-index:4;box-shadow:0 18px 40px -10px #000a}}
+.meet-bar{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;padding:8px 10px 12px}
+.mctl{display:grid;justify-items:center;gap:2px;min-width:72px;min-height:58px;padding:6px 8px;border:0;border-radius:14px;background:transparent;color:#f4ece4;font:700 12px "Nunito Sans";cursor:pointer}
+.mctl:hover{background:#2e2620}
+.mctl .ic{font-size:21px;position:relative;line-height:1.2}
+.mctl .badge{top:-4px;right:-14px}
+.mctl.off .ic{filter:grayscale(1);opacity:.75}.mctl.off{color:#ff8a70}
+.mctl.accent{background:#3a2f12;color:#f5c23a}
+.mctl.leave{background:#1d6b3c;color:#fff;margin-left:8px}.mctl.leave:hover{background:#14522d}
+.mctl:focus-visible{outline:3px solid #f5c23a;outline-offset:2px}
+.reactwrap{position:relative}
+.reactpop{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);background:#f4ece4;border-radius:99px;padding:6px;display:flex;gap:2px;box-shadow:0 10px 30px -10px #000a;z-index:5}
+.reactpop button{border:0;background:none;font-size:26px;width:44px;height:44px;border-radius:50%;cursor:pointer}.reactpop button:hover{background:#e4dcd4}
+.toasts{position:absolute;left:50%;transform:translateX(-50%);bottom:92px;display:grid;gap:8px;justify-items:center;pointer-events:none;z-index:6;width:min(520px,92%)}
+.toast{background:#f4ece4;color:#1c1714;border-radius:12px;padding:8px 14px;font:700 14px "Nunito Sans";box-shadow:0 10px 30px -12px #000a;animation:floatup2 .25s ease-out}
+@keyframes floatup2{from{transform:translateY(8px);opacity:0}}
+@media(max-width:760px){.mctl{min-width:56px}.mctl span:last-child{font-size:11px}}
+
+/* ---- New phone mock-up pieces (always light, like the other phones) ---- */
+.menu small{font-weight:600}
+.menu b.add{align-self:center;background:#1d6b3c;color:#fff;border-radius:99px;padding:3px 10px;font-size:12px}
+.menu b.na{align-self:center;color:#7a6d64;background:#f4efea;border-radius:99px;padding:3px 10px;font-size:12px}
+.crud b{white-space:nowrap}
+.qty{display:flex;align-items:center;gap:6px;font-weight:800}
+.qty i{font-style:normal;width:22px;height:22px;border-radius:7px;background:#f4efea;display:grid;place-items:center}
+.sum{margin:8px 0 4px;display:grid;gap:2px}.sum div{display:flex;justify-content:space-between}.sum .tot{font-weight:800;font-size:15px;border-top:1px solid #f0eae4;padding-top:4px;margin-top:2px}
+.steps{margin:12px 0 0;display:grid;gap:0;padding-left:4px}
+.steps div{position:relative;padding:0 0 14px 24px;border-left:2px solid #e4dcd4;margin-left:7px;display:grid}
+.steps div:last-child{border-left-color:transparent;padding-bottom:0}
+.steps div::before{content:"";position:absolute;left:-9px;top:1px;width:16px;height:16px;border-radius:50%;background:#e4dcd4;border:2px solid #fff}
+.steps div.done{border-left-color:#1f7a4a}.steps div.done::before{background:#1f7a4a}
+.steps div.now::before{background:#1d6b3c;box-shadow:0 0 0 4px #cfe9d6}
+.steps small{color:#7a6d64}
+.stars{color:#f2b705;font-size:26px;letter-spacing:2px}.stars span{color:#e4dcd4}
+/* The meeting fills the screen below the top bar, whatever height the bar wraps to. */
+#root:has(.meet){height:100dvh;min-height:0}
+#root:has(.meet) main{min-height:0;display:flex;flex-direction:column}
+/* With Meetings and the bell added, tighten the nav a little so it stays on one line on laptops. */
+@media(max-width:1440px){nav.views{gap:2px}nav.views a,nav.views .navbtn{padding:10px 11px}nav.views .bell{padding:10px 8px}}
+
+/* ---- Task and milestone guides ---- */
+.chkrow{border-bottom:1px solid var(--line)}
+.chkrow .chk{border-bottom:0;flex:1}
+.chkline{display:flex;align-items:flex-start;gap:6px}
+.gbtn{flex:none;border:1px solid var(--line);background:var(--bg);color:var(--pepper);font:800 13px "Nunito Sans";border-radius:99px;padding:0 12px;min-height:34px;margin:6px 0;cursor:pointer;white-space:nowrap}
+.gbtn:hover{border-color:var(--pepper)}
+.gbtn[aria-expanded=true]{background:var(--palm-soft);border-color:var(--palm);color:var(--ink)}
+.mtoggle{margin:0 0 6px}
+.mile .gbtn{justify-self:start;margin:4px 0 0;min-height:32px}
+.grp .gbtn{margin:8px 0 0}
+.guide{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--palm);border-radius:12px;padding:10px 14px 12px;margin:2px 0 12px;font-size:15px}
+.guide ol{margin:0;padding-left:22px;display:grid;gap:6px}
+.guide li::marker{font-weight:800;color:var(--pepper)}
+.guide code{font-size:.88em;overflow-wrap:anywhere}
+.gdone{margin:10px 0 0;padding-top:8px;border-top:1px dashed var(--line)}
+.gdone b{color:var(--ok)}
+.gtip{margin:6px 0 0;color:var(--soft)}
+.ggoal{margin:0 0 8px}
+.mguide{border-left-color:var(--pepper)}
+.mileguide{margin-top:16px}
+.mileguide .guide{background:var(--bg);margin:10px 0 0}
+.wcol .guide{font-size:14px;padding:8px 10px}.wcol .guide ol{padding-left:18px}
+.wcol .chkrow .chk{display:grid;grid-template-columns:24px minmax(0,1fr);gap:4px 10px}
+.wcol .chkline{flex-direction:column;gap:0}.wcol .chkline .gbtn{margin:0 0 8px 34px;min-height:30px}
+
+/* ---- Announcements and team chat ---- */
+nav.views a.chatlink{position:relative}
+.annstrip{border:2px solid var(--palm);background:var(--palm-soft);border-radius:18px;padding:12px 18px;margin:0 0 24px}
+.annhead{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center}
+.annhead a{font-weight:800;color:var(--pepper);text-decoration:none}
+.annstrip p{margin:8px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.annmeta{display:block;font-size:13px;font-weight:700;color:var(--soft)}
+.chatcols{margin-top:24px}
+.annform{max-width:none;margin:0 0 16px;gap:10px}
+.annlist{display:grid;gap:10px}
+.ann{border:1px solid var(--line);border-radius:14px;padding:10px 14px;background:var(--bg)}
+.ann header{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ann header time{font-size:13px;color:var(--soft)}
+.ann header .linkbtn{margin-left:auto;min-height:32px;font-size:13px}
+.ann p{margin:8px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.ann a,.tmsg a,.annstrip a{color:var(--pepper)}
+.tchat{display:flex;flex-direction:column;min-height:420px}
+.tthread{flex:1;max-height:min(60vh,560px);min-height:260px;overflow-y:auto;display:grid;gap:8px;align-content:start;padding:4px 2px 8px}
+.tday{text-align:center;font-size:12px;font-weight:800;color:var(--soft);margin:8px 0 2px}
+.tmsg{max-width:85%;background:var(--bg);border:1px solid var(--line);border-radius:14px 14px 14px 4px;padding:6px 12px 8px;justify-self:start}
+.tmsg.me{justify-self:end;margin-left:auto;background:var(--palm-soft);border-color:var(--palm);border-radius:14px 14px 4px 14px}
+.tmeta{display:flex;align-items:center;gap:6px;font-size:13px}.tmeta time{color:var(--soft)}
+.tmsg p{margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.tdel{margin-left:auto;border:0;background:none;color:var(--soft);font-size:18px;width:28px;height:28px;border-radius:50%;cursor:pointer}
+.tdel:hover{background:var(--line)}
+.tform{display:flex;gap:8px;align-items:flex-end;margin-top:8px}
+.tform textarea{flex:1;font:600 15px "Nunito Sans";border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px 12px;resize:vertical;min-height:44px}
+.tform textarea:focus-visible{outline:3px solid var(--palm);outline-offset:2px}
+.bellitem.ann{border-left:3px solid var(--palm);padding-left:10px}
+.anntext{font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* ---- Your own shared screen in the meeting ---- */
+.selfspot{flex-direction:column;gap:8px}
+.sharebar{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;background:#1f7a4a;color:#fff;border-radius:12px;padding:8px 12px;font-size:14px}
+.sharebar span{flex:1 1 260px}
+.sharebar .btn{background:#fff;color:#1f7a4a}
+
+/* ---- Someone else's dashboard: view only ---- */
+.viewonly{margin:14px 0 0;padding:10px 14px;border-radius:14px;background:var(--palm-soft);border:1px solid var(--palm);font-size:15px}
+.viewonly a{color:var(--pepper);font-weight:800}
+
+/* ---- Study plan with the in-hub player ---- */
+.slist{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.sitem{border:1px solid var(--line);border-radius:14px;background:var(--bg);padding:12px 14px}
+.sitem.done{border-color:var(--ok)}
+.shead{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center}
+.stitle b{display:block;line-height:1.25}.stitle small{display:block;color:var(--soft);font-size:14px}
+.sstat{font:800 13px "Nunito Sans";padding:4px 10px;border-radius:99px;border:1px solid var(--line);white-space:nowrap}
+.sstat.s1{background:var(--palm-soft);border-color:var(--palm)}
+.sstat.s2{background:var(--ok);border-color:var(--ok);color:#fff}
+.sprog{margin-top:10px}.sprog .meter{height:8px}
+.sitem.done .sprog .meter span{background:var(--ok)}
+.stime{display:block;font-size:14px;color:var(--soft);margin-top:4px}.stime b{color:var(--ink)}
+.sacts{display:flex;align-items:center;gap:6px 16px;flex-wrap:wrap;margin-top:10px}
+.spick{margin-top:10px;display:grid;gap:8px}
+.spickrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.spickrow input{flex:1 1 240px;min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px;font:600 15px "Nunito Sans"}
+.vplayer{margin-top:12px}
+.vframe{position:relative;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden}
+.vframe iframe,.vframe>div{position:absolute;inset:0;width:100%;height:100%;border:0}
+.vlive{margin:6px 0 0;font-size:13px;font-weight:800;color:var(--ok)}
+.vnote{margin:6px 0 0;font-size:14px;font-weight:700;color:var(--pepper)}
+@media(max-width:760px){.shead{grid-template-columns:auto minmax(0,1fr)}.sstat{grid-column:2;justify-self:start}}
+
+/* ---- Meeting connection details ---- */
+.mconn.bad{background:#b23a2a}
+.pvia{display:block;font-size:12px;color:#7a6d64}
+.relaywarn{margin:0 12px 8px;background:#3a2f12;color:#f5c23a;border-radius:10px;padding:6px 12px;font:700 13px "Nunito Sans"}
+.meet{display:flex;flex-direction:column}.meet-main{flex:1 1 auto}
+
+/* =====================================================================
+   Animations. All inside "no-preference": devices set to reduce motion
+   get the hub without them (and the confetti is skipped in code too).
+   ===================================================================== */
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+@keyframes pop{0%{transform:scale(.55)}60%{transform:scale(1.18)}100%{transform:scale(1)}}
+@keyframes slidedown{from{opacity:0;transform:translateY(-100%)}to{opacity:1;transform:none}}
+@keyframes unfold{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+@keyframes ringbell{0%,100%{transform:rotate(0)}15%{transform:rotate(18deg)}30%{transform:rotate(-16deg)}45%{transform:rotate(12deg)}60%{transform:rotate(-8deg)}75%{transform:rotate(4deg)}}
+@keyframes livepulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 55%,transparent)}100%{box-shadow:0 0 0 10px transparent}}
+@keyframes shimmer{from{background-position:-200% 0}to{background-position:200% 0}}
+@keyframes confetti{0%{transform:translate(0,0) rotate(0);opacity:1}100%{transform:translate(var(--x),var(--y)) rotate(var(--r));opacity:0}}
+@keyframes zoomin{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
+
+/* Confetti and the small celebration message (styled for everyone; the motion is optional) */
+.confetti{position:fixed;left:50%;top:18vh;width:0;height:0;pointer-events:none;z-index:60}
+.confetti i{position:absolute;width:9px;height:14px;border-radius:2px;animation:confetti 1.5s cubic-bezier(.15,.6,.35,1) var(--d,0s) forwards}
+.hubtoast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:61;background:var(--ink);color:var(--bg);font:800 16px "Nunito Sans";padding:12px 20px;border-radius:99px;box-shadow:0 14px 30px -14px #0008;transition:opacity .4s,transform .4s;max-width:92vw;text-align:center}
+.hubtoast.out{opacity:0;transform:translate(-50%,12px)}
+
+@media (prefers-reduced-motion: no-preference){
+  /* Each page eases in when you open it */
+  main > section.band.on > .wrap{animation:rise .5s cubic-bezier(.2,.7,.2,1) both}
+
+  /* Cards and lists arrive one after another */
+  :is(.board,.miles,.weeks,.slist,.evlist,.annlist,.gteam,.trio,.legend,.picker,.flow,.annstrip,.guide ol) > *{animation:rise .55s cubic-bezier(.2,.7,.2,1) both}
+  :is(.board,.miles,.weeks,.slist,.evlist,.annlist,.gteam,.trio,.legend,.picker,.flow,.guide ol) > :nth-child(2){animation-delay:.06s}
+  :is(.board,.miles,.weeks,.slist,.evlist,.annlist,.gteam,.trio,.legend,.picker,.flow,.guide ol) > :nth-child(3){animation-delay:.12s}
+  :is(.board,.miles,.weeks,.slist,.evlist,.annlist,.gteam,.trio,.legend,.picker,.flow,.guide ol) > :nth-child(4){animation-delay:.18s}
+  :is(.board,.miles,.weeks,.slist,.evlist,.annlist,.gteam,.trio,.legend,.picker,.flow,.guide ol) > :nth-child(5){animation-delay:.24s}
+  :is(.board,.miles,.weeks,.slist,.evlist,.annlist,.gteam,.trio,.legend,.picker,.flow,.guide ol) > :nth-child(6){animation-delay:.3s}
+  :is(.board,.miles,.weeks,.slist,.evlist,.annlist,.gteam,.trio,.legend,.picker,.flow,.guide ol) > :nth-child(7){animation-delay:.36s}
+  :is(.board,.miles,.weeks,.slist,.evlist,.annlist,.gteam,.trio,.legend,.picker,.flow,.guide ol) > :nth-child(n+8){animation-delay:.42s}
+  .cols > *{animation:rise .6s cubic-bezier(.2,.7,.2,1) .1s both}
+  .cols > :nth-child(2){animation-delay:.2s}
+
+  /* Gentle lift on hover */
+  .mcard,.mile,.evcard,.sitem,.ann,.gteam a,.flow > div{transition:transform .22s cubic-bezier(.2,.7,.2,1),box-shadow .22s,border-color .22s}
+  .mcard:hover,.mile:hover,.evcard:hover,.gteam a:hover,.flow > div:hover{transform:translateY(-3px);box-shadow:0 14px 26px -18px #0006}
+  .mcard:hover .av{animation:pop .4s}
+  .cta{transition:transform .22s,box-shadow .22s}.cta:hover{transform:translateY(-2px);box-shadow:0 16px 30px -18px color-mix(in srgb,var(--pepper) 70%,transparent)}
+  .cta span{transition:transform .22s}.cta:hover span{transform:translateX(4px)}
+
+  /* Buttons, chips and links respond to touch */
+  .btn,.chip,.gbtn,.vbtn,.ctr button,.mctl,nav.views a,nav.views .navbtn{transition:transform .15s,background-color .2s,color .2s,box-shadow .2s,filter .2s}
+  .btn:hover{filter:brightness(1.06)}
+  .btn:active,.chip:active,.gbtn:active,.ctr button:active,.mctl:active{transform:scale(.95)}
+  .ctr b{display:inline-block;transition:transform .2s}
+  .ctr button:active + b,.ctr b:has(+ button:active){transform:scale(1.25)}
+
+  /* Ticks pop; done tasks fade */
+  .chk span{transition:color .3s}
+  .chk input:checked{animation:pop .32s cubic-bezier(.2,.7,.2,1)}
+  .grp input:checked + i{animation:pop .32s cubic-bezier(.2,.7,.2,1)}
+  .meter span{transition:width .9s cubic-bezier(.2,.7,.2,1)}
+  .mile.done{animation:pop .5s}
+
+  /* Status dots and live things breathe */
+  .sync.live b,.livedot{animation:livepulse 1.8s ease-out infinite}
+  .sstat.s1{background-image:linear-gradient(90deg,transparent,color-mix(in srgb,var(--palm) 35%,transparent),transparent);background-size:200% 100%;animation:shimmer 2.4s linear infinite}
+  .sstat.s2,.badge{animation:pop .35s cubic-bezier(.2,.7,.2,1)}
+
+  /* Notifications */
+  .bell.ring{animation:ringbell 1.2s ease-in-out}
+  .bellpanel{animation:unfold .2s cubic-bezier(.2,.7,.2,1)}
+  .ebanner{animation:slidedown .45s cubic-bezier(.2,.7,.2,1)}
+
+  /* Things that open */
+  .guide,.mileguide,.spick,.vplayer,.reactpop,.mpanel{animation:unfold .25s cubic-bezier(.2,.7,.2,1)}
+  .tmsg{animation:rise .3s cubic-bezier(.2,.7,.2,1)}
+
+  /* Page designs: phones float up a little on hover */
+  .phone{transition:transform .35s cubic-bezier(.2,.7,.2,1),box-shadow .35s}
+  .slot:hover .phone{transform:translateY(-8px) rotate(-1deg);box-shadow:0 28px 50px -24px #0007}
+
+  /* Meeting room */
+  .mtile{animation:zoomin .35s cubic-bezier(.2,.7,.2,1)}
+  .mt-rec{animation:livepulse 1.8s ease-out infinite}
+}
+
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
+
+/* Detail panel for the chosen stage */
+.mdetail{margin-top:20px;border:2px solid color-mix(in srgb,var(--c) 55%,var(--line));border-top:8px solid var(--c);border-radius:20px;background:var(--card);padding:20px 22px;display:grid;gap:18px}
+.md-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;align-items:center}
+.md-ic{display:grid;place-items:center;width:60px;height:60px;border-radius:18px;background:var(--c);color:#fff}
+.md-n{font:800 14px "Nunito Sans";color:var(--c)}
+.md-titles h3{font-size:26px;margin:2px 0 4px}
+.md-titles p{margin:0;color:var(--soft);font-size:15px}
+.md-ringbox{display:grid;justify-items:center;gap:2px}.md-ringbox small{font-size:12px;color:var(--soft);font-weight:700}
+.mring-track{fill:none;stroke:var(--line);stroke-width:9}
+.mring-fill{fill:none;stroke:var(--c);stroke-width:9;stroke-linecap:round;transition:stroke-dashoffset 1.1s cubic-bezier(.2,.7,.2,1)}
+.mring text{font:800 20px "Baloo 2";fill:var(--ink)}
+.md-bar{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap}
+.md-switch{display:flex;gap:6px;flex-wrap:wrap}.md-switch .chip{min-height:38px;padding:6px 14px;font-size:14px}
+.md-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+.md-list{background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+.md-list h4{display:flex;align-items:center;gap:8px;margin:0 0 4px;font:800 15px "Nunito Sans"}
+.md-list h4 em{font-style:normal;margin-left:auto;background:var(--c);color:#fff;border-radius:99px;padding:1px 9px;font-size:13px}
+.md-list.donecol h4 em{background:var(--ok)}
+.md-dot{width:10px;height:10px;border-radius:50%;background:var(--c)}.md-dot.ok{background:var(--ok)}
+.md-empty{margin:8px 0;color:var(--soft);font-size:15px}
+.md-people h4,.md-guide h4{margin:0 0 8px;font:800 15px "Nunito Sans"}
+.md-plist{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.md-person{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--bg);text-decoration:none;font-size:14px}
+.md-person:hover{border-color:var(--c)}
+.md-pname{font-weight:800;white-space:nowrap}
+.md-pbar{flex:1;height:7px;border-radius:99px;background:var(--line);overflow:hidden}
+.md-pbar span{display:block;height:100%;background:var(--c);border-radius:99px;transition:width .9s cubic-bezier(.2,.7,.2,1)}
+.md-person.full .md-pbar span{background:var(--ok)}
+.md-pnum{font-weight:800;color:var(--soft);font-size:13px}
+.md-guide .guide{margin-top:10px}
+
+.chkline .chk .who{margin-right:6px;padding-left:8px}
+
+/* =====================================================================
+   Roadmap: a winding road from Start to M6. The coloured stroke on the
+   road is the loading bar; markers are the milestones.
+   ===================================================================== */
+.road-wrap{margin-top:22px;min-height:200px}
+.road-sum{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;margin-bottom:8px}
+.road-sum b{font:800 18px "Baloo 2"}
+.road-flag{font-size:22px}
+.road-sumbar{flex:0 1 260px;height:10px;border-radius:99px;background:var(--line);overflow:hidden}
+.road-sumbar span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#2f62d9,#0e9384,#c0267a,#e08a00,#e8590c,#1d6b3c);background-size:600px 100%;transition:width 1.2s cubic-bezier(.2,.7,.2,1)}
+.road{position:relative;margin-top:6px}
+.road-svg{position:absolute;inset:0;overflow:visible}
+.road-base{fill:none;stroke:color-mix(in srgb,#8b7fd6 22%,var(--bg));stroke-width:58;stroke-linecap:round}
+.road-lane{fill:none;stroke:var(--bg);stroke-width:3;stroke-dasharray:14 14;stroke-linecap:round;opacity:.9}
+.road-progress{fill:none;stroke-width:18;stroke-linecap:round;transition:stroke-dashoffset 1.6s cubic-bezier(.2,.7,.2,1)}
+.road.narrow .road-base{stroke-width:40}.road.narrow .road-progress{stroke-width:13}
+.road-start{position:absolute;transform:translate(-50%,-50%);z-index:2;background:var(--ink);color:var(--bg);font:800 13px "Nunito Sans";padding:4px 12px;border-radius:99px}
+.road-tip{position:absolute;z-index:3;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:#fff;border:5px solid var(--pepper);box-shadow:0 2px 8px #0005;pointer-events:none}
+
+/* A milestone: the marker on the road plus its card on the other side */
+.road-stop{position:absolute;left:0;right:0;height:0}
+.road-pin{position:absolute;top:0;transform:translate(-50%,-50%);z-index:4;display:grid;justify-items:center;align-content:center;gap:0;
+  width:92px;height:98px;border:0;border-radius:46px 46px 10px 10px;cursor:pointer;color:#fff;
+  background:linear-gradient(160deg,color-mix(in srgb,var(--c) 85%,#fff),var(--c) 55%,color-mix(in srgb,var(--c) 75%,#000));
+  box-shadow:0 10px 0 -4px color-mix(in srgb,var(--c) 55%,#000),0 16px 24px -12px #0007;transition:transform .25s cubic-bezier(.2,.7,.2,1)}
+.road-pin::after{content:"";position:absolute;left:8px;right:8px;bottom:-14px;height:10px;border-radius:0 0 8px 8px;background:color-mix(in srgb,var(--c) 30%,var(--bg));border:2px solid color-mix(in srgb,var(--c) 45%,var(--line));border-top:0}
+.pin-n{font:800 32px/1 "Baloo 2"}
+.pin-s{font:800 12px "Nunito Sans";opacity:.95}
+.pin-now{position:absolute;top:-12px;right:-14px;background:#fff;color:var(--c);border:2px solid var(--c);font:800 11px "Nunito Sans";padding:3px 8px;border-radius:99px;box-shadow:0 3px 8px #0003}
+.road-stop.todo .road-pin{filter:saturate(.75)}
+.road-stop.done .road-pin{box-shadow:0 10px 0 -4px color-mix(in srgb,var(--c) 55%,#000),0 0 0 4px var(--ok),0 16px 24px -12px #0007}
+.road-pin:hover{transform:translate(-50%,-50%) translateY(-4px)}
+.road-stop.sel .road-pin{transform:translate(-50%,-50%) scale(1.08);outline:4px solid color-mix(in srgb,var(--c) 35%,transparent);outline-offset:4px}
+.road-pin:focus-visible{outline:4px solid var(--palm);outline-offset:4px}
+
+.road-card{position:absolute;top:0;transform:translateY(-50%);width:min(40%,470px);display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:start;
+  text-align:left;border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink);padding:14px 16px;cursor:pointer;font:400 15px "Nunito Sans";
+  transition:transform .25s cubic-bezier(.2,.7,.2,1),border-color .25s,box-shadow .25s}
+.road-stop.r .road-card{left:2%}
+.road-stop.l .road-card{right:2%}
+.road-card:hover{border-color:var(--c);transform:translateY(-50%) translateY(-3px);box-shadow:0 14px 26px -18px #0006}
+.road-stop.sel .road-card{border:2px solid var(--c);box-shadow:0 14px 30px -18px color-mix(in srgb,var(--c) 70%,transparent)}
+.rc-ic{display:grid;place-items:center;width:50px;height:50px;border-radius:14px;background:color-mix(in srgb,var(--c) 14%,var(--bg));color:var(--c)}
+.rc-body{display:grid;gap:3px;min-width:0}
+.rc-n{font:800 12.5px "Nunito Sans";color:var(--c)}
+.rc-title{font:800 20px/1.1 "Baloo 2"}
+.rc-desc{font-size:14px;color:var(--soft);line-height:1.35}
+.rc-bar{display:block;height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:6px}
+.rc-bar span{display:block;height:100%;border-radius:99px;background:var(--c);transition:width 1.1s cubic-bezier(.2,.7,.2,1)}
+.road-stop.done .rc-bar span{background:var(--ok)}
+.rc-pct{font:800 12.5px "Nunito Sans";color:var(--soft)}
+
+/* Phones: the road runs down the left, cards on the right */
+.road.narrow .road-pin{width:64px;height:70px;border-radius:32px 32px 8px 8px}
+.road.narrow .pin-n{font-size:24px}.road.narrow .pin-s{font-size:10.5px}
+.road.narrow .road-stop .road-card{left:auto;right:0;width:calc(100% - 128px);padding:10px 12px;gap:10px;grid-template-columns:minmax(0,1fr)}
+.road.narrow .rc-ic{display:none}
+.road.narrow .rc-title{font-size:17px}.road.narrow .rc-desc{font-size:13px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+
+.mlater{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap;margin:16px 0 0;padding:8px 14px;border:2px dashed var(--palm);border-radius:14px;font-size:14px;color:var(--soft)}
+.mlater span{font-weight:800;color:var(--ink)}
+
+@media (prefers-reduced-motion: no-preference){
+  .road-stop .road-pin{animation:pinIn .55s cubic-bezier(.2,.7,.2,1) backwards}
+  .road-stop .road-card{animation:fadein .6s ease backwards}
+  .road-stop:nth-of-type(2) :is(.road-pin,.road-card){animation-delay:.1s}.road-stop:nth-of-type(3) :is(.road-pin,.road-card){animation-delay:.2s}
+  .road-stop:nth-of-type(4) :is(.road-pin,.road-card){animation-delay:.3s}.road-stop:nth-of-type(5) :is(.road-pin,.road-card){animation-delay:.4s}
+  .road-stop:nth-of-type(6) :is(.road-pin,.road-card){animation-delay:.5s}
+  .road-stop.now .pin-now{animation:nowpulse 1.6s ease-in-out infinite}
+  .road-tip{animation:tippulse 1.6s ease-out infinite}
+  .mdetail{animation:unfold .3s cubic-bezier(.2,.7,.2,1)}
+  @keyframes pinIn{from{opacity:0;transform:translate(-50%,-20%) scale(.6)}to{opacity:1;transform:translate(-50%,-50%)}}
+  @keyframes nowpulse{0%,100%{box-shadow:0 0 0 0 #ffffffcc}50%{box-shadow:0 0 0 6px #ffffff00}}
+  @keyframes tippulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--pepper) 60%,transparent)}100%{box-shadow:0 0 0 14px transparent}}
+}
+@media (max-width:640px){
+  .md-head{grid-template-columns:auto minmax(0,1fr)}.md-ringbox{grid-column:1/-1;justify-items:start;grid-template-columns:auto auto;align-items:center;gap:10px}
+  .md-cols{grid-template-columns:minmax(0,1fr)}
+}
+/* A member's own road on their page */
+.myroad{margin-top:36px}.myroad h2{margin-bottom:4px}.myroad .road-wrap{margin-top:14px}
+
+/* Shared rows (five initials circles) in the team panel */
+.md-shared{background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+.md-shared h4{display:flex;align-items:center;gap:8px;margin:0 0 4px;font:800 15px "Nunito Sans"}
+.md-shared h4 em{font-style:normal;margin-left:auto;background:var(--c);color:#fff;border-radius:99px;padding:1px 9px;font-size:13px}
+.md-grpline{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}
+.md-grptext{flex:1 1 220px;font-weight:600}
+.md-grp .dots{margin-top:0}
+.md-grp .gbtn{margin:0}
+.md-grp.alldone .md-grptext{color:var(--ok);font-weight:800}
+.grp input:disabled + i{cursor:default}
+
+/* Profile pictures (fall back to initials) */
+:is(.av,.pav,.gav,.mavc).hasphoto{overflow:hidden;padding:0;background:var(--line)}
+:is(.av,.pav,.gav,.mavc) img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
+.av{overflow:hidden}
+.gav{display:grid;place-items:center;width:100%;height:100%;border-radius:50%}
+.grp i:has(.gav.hasphoto){padding:0;overflow:hidden}
+.grp input:not(:checked) + i .gav.hasphoto img{filter:grayscale(1);opacity:.55}
+.grp input:checked + i:has(.gav.hasphoto){box-shadow:0 0 0 2px var(--ok)}
+.mav .mavc{width:clamp(56px,22%,120px);aspect-ratio:1;border-radius:50%;background:#1d6b3c;color:#fff;display:grid;place-items:center;font:800 clamp(20px,3vw,40px) "Baloo 2"}
+.photoctl{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;margin-top:4px}
+.photoctl .linkbtn{min-height:32px;font-size:14px}
+.photoctl .okmsg,.photoctl .err{font-size:14px}
+
+/* Ananse climbing the milestones thread (class names kept from the fork) */
+.road-car{position:absolute;z-index:5;width:64px;height:32px;pointer-events:auto;cursor:default;filter:drop-shadow(0 3px 3px #0004)}
+.road-car svg{display:block;width:100%;height:100%}
+.road.narrow .road-car{width:46px;height:23px}
+@media (prefers-reduced-motion: no-preference){
+  .road-car svg{animation:carhum .35s ease-in-out infinite alternate}
+  @keyframes carhum{from{transform:translateY(-.4px)}to{transform:translateY(.4px)}}
+}
+
+/* ---- Meeting sound: speaking glow, level bars, warnings, ask-to-unmute ---- */
+.mtile{transition:box-shadow .15s}
+.mtile.speaking{box-shadow:0 0 0 3px #5fd39a,0 0 18px -2px #5fd39acc}
+.lvl{display:inline-flex;align-items:flex-end;gap:2px;height:12px;margin-right:6px;vertical-align:-1px}
+.lvl i{width:3px;border-radius:2px;background:#ffffff80;height:4px;transition:height .12s,background .12s}
+.lvl.l1 i:nth-child(1),.lvl.l2 i:nth-child(-n+2),.lvl.l3 i{background:#5fd39a}
+.lvl.l1 i:nth-child(1){height:6px}.lvl.l2 i:nth-child(1){height:7px}.lvl.l2 i:nth-child(2){height:10px}
+.lvl.l3 i:nth-child(1){height:8px}.lvl.l3 i:nth-child(2){height:12px}.lvl.l3 i:nth-child(3){height:9px}
+.plist .lvl i{background:#c9bdb2}
+.micwarn,.soundwarn{margin:0 12px 8px;display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;border-radius:10px;padding:8px 12px;font:700 14px "Nunito Sans"}
+.micwarn{background:#b23a2a;color:#fff}.micwarn .btn{background:#fff;color:#b23a2a}
+.soundwarn{background:#f5c23a;color:#1c1714}.soundwarn .btn{background:#1c1714;color:#fff}
+.micwarn span,.soundwarn span{flex:1 1 260px}
+.askall{padding:10px 16px 0}
+.askprompt{position:absolute;left:50%;bottom:170px;transform:translateX(-50%);z-index:8;display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;justify-content:center;
+  background:#f4ece4;color:#1c1714;border-radius:16px;padding:12px 16px;box-shadow:0 18px 40px -12px #000c;font:700 15px "Nunito Sans";max-width:92%}
+.askprompt .linkbtn{color:#7a6d64}
+.mictest{display:flex;align-items:center;gap:10px;font-size:14px}
+.mictest-bar{flex:0 0 140px;height:10px;border-radius:99px;background:var(--line);overflow:hidden}
+.mictest-bar span{display:block;height:100%;width:0;background:var(--ok);border-radius:99px;transition:width .12s}
+.mictest-bar.l1 span{width:35%}.mictest-bar.l2 span{width:68%}.mictest-bar.l3 span{width:100%}
+@media (prefers-reduced-motion: no-preference){ .askprompt{animation:unfold .25s cubic-bezier(.2,.7,.2,1)} }
+
+/* ---- Join a meeting as a guest ---- */
+.guestform{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin-top:22px;max-width:560px}
+.guestform label{flex:1 0 100%;font-weight:700}
+.guestform input{flex:1 1 260px;font:inherit;font-size:17px;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;background:#fff;color:inherit}
+.guestform input:focus{outline:2px solid var(--ok);outline-offset:1px}
+
+/* Voices play through hidden audio players, separate from the video tiles */
+.peeraudio{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+
+/* ---- Study videos: TV mode (big player over the page) ---- */
+.tv{position:fixed;inset:0;z-index:1000;background:rgba(14,10,8,.985);display:flex;align-items:center;justify-content:center;padding:12px}
+.tv-box{width:min(96vw,calc((100vh - 130px) * 16 / 9));width:min(96vw,calc((100dvh - 130px) * 16 / 9));min-width:min(96vw,280px)}
+.tv-head{display:flex;align-items:center;gap:14px;margin-bottom:10px;color:#fff}
+.tv-title{flex:1;min-width:0;display:grid;gap:2px}
+.tv-title b{font:800 clamp(16px,1.6vw,22px)/1.25 "Nunito Sans";overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tv-title small{font-size:14px;color:#d9cdc3}
+.tv-close{flex:none;background:#fff;color:#1c1714}
+.tv .vplayer{margin:0}
+.tv .vframe{border-radius:10px;box-shadow:0 30px 80px -20px #000}
+.tv .vlive{color:#7fe0ad}
+.tv .vnote,.tv .tv-note{color:#f3d9b5;margin:8px 0 0}
+.tv .tv-note a{color:#fff}
+@media (prefers-reduced-motion: no-preference){ .tv{animation:tvIn .2s ease-out} .tv-box{animation:unfold .25s cubic-bezier(.2,.7,.2,1)} }
+@keyframes tvIn{from{opacity:0}to{opacity:1}}
+
+/* ===================================================================
+   Build map (Roadmap page): the agent loop, who owns each part,
+   and a spider per member at the level they've reached.
+   =================================================================== */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.build{margin-top:18px;min-height:120px}
+.build-head{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}
+.build-head b{font:800 20px "Baloo 2"}
+.build-bar{flex:0 1 280px;height:12px;border-radius:99px;background:var(--line);overflow:hidden}
+.build-bar span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#2f62d9,#b3261e,#0e9384,#d97a00,#c0267a);background-size:200% 100%;transition:width 1.4s cubic-bezier(.2,.7,.2,1)}
+.livepill{display:inline-flex;align-items:center;gap:6px;background:color-mix(in srgb,var(--ok) 14%,var(--bg));color:var(--ok);font:800 12px "Nunito Sans";letter-spacing:.06em;text-transform:uppercase;padding:3px 10px;border-radius:99px}
+.livepill i{width:8px;height:8px;border-radius:50%;background:var(--ok)}
+
+.journey{list-style:none;margin:16px 0 0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:22px 26px}
+.journey .jstop:nth-child(5n) .js-link{display:none}
+:is(.journey,.jparts,.lane) .pav:not(.hasphoto){color:#1c1714}
+@media (max-width:1000px) and (min-width:641px){.journey{grid-template-columns:repeat(3,minmax(0,1fr))}.journey .jstop:nth-child(5n) .js-link{display:block}.journey .jstop:nth-child(3n) .js-link{display:none}}
+.jstop{position:relative;display:flex}
+.jstop>button{all:unset;box-sizing:border-box;cursor:pointer;flex:1;display:grid;gap:4px;align-content:start;padding:12px;border-radius:16px;background:var(--card);
+  border:2px solid var(--line);position:relative;transition:transform .2s,border-color .2s,box-shadow .2s}
+.jstop>button:hover{transform:translateY(-3px);border-color:var(--c)}
+.jstop>button:focus-visible{outline:3px solid var(--palm);outline-offset:2px}
+.jstop.sel>button{border-color:var(--c);box-shadow:0 12px 26px -16px var(--c)}
+.jstop.done>button{border-color:color-mix(in srgb,var(--ok) 60%,var(--line));background:color-mix(in srgb,var(--ok) 7%,var(--card))}
+.js-n{position:absolute;top:-10px;left:-8px;width:26px;height:26px;border-radius:50%;background:var(--c);color:#fff;display:grid;place-items:center;font:800 13px "Baloo 2"}
+.js-ic{font-size:28px;line-height:1}
+.js-name{font:800 17px/1.1 "Baloo 2"}
+.js-what{font-size:13px;color:var(--soft);line-height:1.35}
+.js-who{display:flex;gap:4px;margin-top:4px}
+.js-av .pav{width:26px;height:26px;font-size:11px;box-shadow:0 0 0 2px var(--c)}
+.js-bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:4px}
+.js-bar span{display:block;height:100%;width:var(--p);background:var(--c);border-radius:99px;transition:width 1.2s cubic-bezier(.2,.7,.2,1)}
+.jstop.done .js-bar span{background:var(--ok)}
+.js-pct{font-size:13px;font-weight:700}
+.js-plus{position:absolute;top:-12px;right:8px;background:var(--ok);color:#fff;font:800 13px "Baloo 2";padding:1px 8px;border-radius:99px}
+/* the conveyor between stops */
+.js-link{position:absolute;top:50%;right:-26px;width:26px;height:6px;margin-top:-3px;border-radius:3px;background:var(--line)}
+.js-link.on{background:repeating-linear-gradient(90deg,var(--c) 0 6px,transparent 6px 12px)}
+.js-finish{flex:1;display:grid;place-items:center;align-content:center;gap:2px;padding:12px;border-radius:16px;border:2px dashed var(--palm);text-align:center;font-size:30px}
+.js-finish b{font:800 17px "Baloo 2"}
+.jstop.finish.done .js-finish{border-style:solid;border-color:var(--ok);background:color-mix(in srgb,var(--ok) 10%,var(--card))}
+
+.jparts{margin-top:16px;padding:14px 16px;border:2px solid var(--line);border-radius:16px;background:var(--card)}
+.jparts h3{margin-bottom:8px}
+.jp-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.jp-col h4{display:flex;align-items:center;gap:8px;margin:0 0 6px;font:800 15px "Nunito Sans"}
+.jp-col h4 .pav{box-shadow:0 0 0 2px var(--c)}
+.jp-col h4 em{margin-left:auto;font-style:normal;background:var(--c);color:#fff;border-radius:99px;padding:0 9px;font-size:13px}
+.jp-col ul{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:14px}
+.jp-col li span[aria-hidden]{display:inline-block;width:18px;color:var(--soft);font-weight:800}
+.jp-col li.ok{color:var(--soft)}.jp-col li.ok span[aria-hidden]{color:var(--ok)}
+
+.lanes-title{margin:26px 0 8px}
+.lanes{display:grid;gap:10px}
+.lane{display:grid;grid-template-columns:190px minmax(0,1fr);gap:12px;align-items:center;padding:8px 10px;border-radius:16px;border:1px solid var(--line);background:var(--card)}
+.lane.me{border:2px solid var(--c);box-shadow:0 10px 24px -18px var(--c)}
+.lane-who{display:flex;align-items:center;gap:10px;text-decoration:none}
+.lane-who .pav{width:38px;height:38px;box-shadow:0 0 0 3px var(--c)}
+.lane-who b{display:block;font:800 16px "Baloo 2"}
+.lane-who small{display:block;color:var(--soft);font-size:12.5px;line-height:1.25}
+.lane-track{position:relative;height:84px;border-radius:12px;overflow:hidden;
+  background:linear-gradient(transparent 62px,color-mix(in srgb,#8b7fd6 22%,var(--bg)) 62px 80px,transparent 80px),
+             repeating-linear-gradient(90deg,var(--bg) 0 14px,transparent 14px 28px) 0 70px/100% 2px no-repeat}
+.lane-fill{position:absolute;left:0;top:69px;height:4px;border-radius:2px;width:calc(var(--p) * 100%);background:var(--c);transition:width 1.8s cubic-bezier(.2,.7,.2,1)}
+.lane-cp{position:absolute;top:2px;font:800 11px "Baloo 2";color:var(--soft);transform:translateX(-100%);padding-right:3px;border-right:2px dashed var(--line);height:60px}
+.lane-cp.ok{color:var(--ok);border-right-color:var(--ok)}
+.lane-spider{position:absolute;bottom:4px;left:calc(var(--p) * (100% - 112px));width:112px;transition:left 1.8s cubic-bezier(.25,.7,.25,1);z-index:2}
+.lane-tag{position:absolute;bottom:56px;left:50%;transform:translateX(-50%);white-space:nowrap;background:var(--c);color:#fff;font:800 12px "Nunito Sans";padding:1px 8px;border-radius:99px}
+@media (max-width:640px){
+  .lane{grid-template-columns:minmax(0,1fr)}
+  .journey{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 20px}
+  .js-link{right:-20px;width:20px}
+  .journey .jstop:nth-child(5n) .js-link{display:block}.journey .jstop:nth-child(2n) .js-link{display:none}
+}
+@media (prefers-reduced-motion: no-preference){
+  .livepill i{animation:livepulse 1.6s ease-out infinite}
+  .js-link.on{animation:conveyor .9s linear infinite}
+  @keyframes conveyor{to{background-position:12px 0}}
+  .jstop.flash>button{animation:stopflash 2.4s ease-out}
+  @keyframes stopflash{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 70%,transparent);transform:scale(1.04)}30%{transform:none}100%{box-shadow:0 0 0 18px transparent}}
+  .js-plus{animation:floatup2 .4s ease-out}
+  .jstop{animation:rise .5s cubic-bezier(.2,.7,.2,1) backwards}
+  .jstop:nth-child(2){animation-delay:.06s}.jstop:nth-child(3){animation-delay:.12s}.jstop:nth-child(4){animation-delay:.18s}.jstop:nth-child(5){animation-delay:.24s}
+  .jstop:nth-child(6){animation-delay:.3s}.jstop:nth-child(7){animation-delay:.36s}.jstop:nth-child(8){animation-delay:.42s}.jstop:nth-child(9){animation-delay:.48s}
+  .js-finish span:first-child{display:inline-block;animation:flagwave 1.4s ease-in-out infinite;transform-origin:20% 90%}
+  @keyframes flagwave{50%{transform:rotate(-12deg)}}
+}
+/* The top-down spider on the milestones thread */
+.road-car{width:72px;height:34px}
+.road.narrow .road-car{width:52px;height:25px}
+
+/* GitHub: task codes, "ticked by PR" badges, connection line */
+.tbadges{display:inline-flex;gap:6px;flex-wrap:wrap;align-items:center;margin-left:8px;vertical-align:1px}
+.chk .tbadges{text-decoration:none}
+.tb{display:inline-flex;align-items:center;gap:4px;font:800 11.5px "Nunito Sans";letter-spacing:.02em;border-radius:99px;padding:1px 8px;line-height:1.6;white-space:nowrap;text-decoration:none}
+.tb.code{border:1.5px dashed var(--soft);background:var(--bg);color:var(--ink);font-family:ui-monospace,Consolas,monospace;cursor:copy}
+.tb.code:hover{border-color:var(--pepper);color:var(--pepper)}
+.tb.gh{background:var(--ink);color:var(--bg)}
+.tb.gh:hover{background:var(--ok)}
+.tb.self{background:var(--palm-soft);color:var(--ink)}
+.tb.auto{background:color-mix(in srgb,var(--ink) 10%,var(--bg));color:var(--soft)}
+.ghline{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;margin:10px 0 0;padding:8px 12px;border-radius:12px;font-size:14px;
+  background:color-mix(in srgb,var(--ok) 8%,var(--bg));border:1px solid color-mix(in srgb,var(--ok) 35%,var(--line))}
+.ghline>span{flex:1 1 280px}
+.ghline.off{background:var(--card);border-color:var(--line);color:var(--soft)}
+.ghline.err{background:color-mix(in srgb,var(--pepper) 8%,var(--bg));border-color:color-mix(in srgb,var(--pepper) 40%,var(--line))}
+.ghline .linkbtn{min-height:32px;font-size:14px}
+
+/* Lane replay: hover a lane and the spider walks again from 0%, dropping dots with cards */
+.lane-track{cursor:pointer;overflow:visible}
+.lane-track:focus-visible{outline:3px solid var(--palm);outline-offset:3px}
+.lane.replaying{position:relative;z-index:6;box-shadow:0 14px 30px -18px var(--c)}
+.lane:not(.replaying):hover .lane-track{background-color:color-mix(in srgb,var(--c) 5%,transparent)}
+.lane-spider.noglide{transition:none}
+.lane.replaying .lane-fill{transition:none;background:linear-gradient(90deg,var(--ok),var(--c))}
+/* each dot is dropped just behind the spider, so it shows while the spider pauses */
+.lane-dot{position:absolute;top:63px;left:calc(var(--at) * (100% - 112px) + 2px);width:16px;height:16px;margin-left:-8px;border-radius:50%;z-index:3;
+  background:var(--ok);border:3px solid var(--card);box-shadow:0 0 0 2px var(--ok)}
+.lane-dot.on{box-shadow:0 0 0 2px var(--ok),0 0 0 8px color-mix(in srgb,var(--ok) 25%,transparent)}
+.lane-card{position:absolute;bottom:calc(100% - 8px);left:calc(var(--at) * (100% - 112px) + 2px);transform:translateX(-50%);z-index:7;
+  width:min(300px,80vw);display:grid;gap:3px;padding:10px 12px;border-radius:14px;background:var(--ink);color:var(--bg);font-size:13.5px;line-height:1.35;
+  box-shadow:0 16px 30px -14px #000a;pointer-events:none}
+.lane-card::after{content:"";position:absolute;top:100%;left:50%;margin-left:-8px;border:8px solid transparent;border-top-color:var(--ink)}
+.lane-card.l{transform:translateX(-28px)}.lane-card.l::after{left:28px}
+.lane-card.r{transform:translateX(calc(-100% + 28px))}.lane-card.r::after{left:auto;right:20px}
+.lc-top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.lc-top b{font:800 18px "Baloo 2";color:#5fd39a}
+.lane-card.done .lc-top b{color:var(--palm)}
+.lc-top span{font-size:12px;opacity:.75;font-weight:700}
+.lc-text{font-weight:700}
+.lc-pr{font-size:12px;opacity:.8}
+@media (prefers-reduced-motion: no-preference){
+  .lane-dot{animation:dotpop .45s cubic-bezier(.2,.9,.3,1.4)}
+  @keyframes dotpop{from{transform:scale(0)}to{transform:scale(1)}}
+  .lane-dot.on{animation:dotpop .45s cubic-bezier(.2,.9,.3,1.4),dotglow 1.1s ease-out infinite .45s}
+  @keyframes dotglow{0%{box-shadow:0 0 0 2px var(--ok),0 0 0 0 color-mix(in srgb,var(--ok) 50%,transparent)}100%{box-shadow:0 0 0 2px var(--ok),0 0 0 14px transparent}}
+  .lane-card{animation:cardup .35s cubic-bezier(.2,.7,.2,1)}
+  @keyframes cardup{from{opacity:0;translate:0 8px}to{opacity:1;translate:0 0}}
+}
+
+/* Code / Writing labels on tasks and the split on member cards */
+.tb.side{border:1.5px solid currentColor;background:transparent;padding:0 7px}
+.tb.side.be{color:#2f62d9}.tb.side.fe{color:#c0267a}.tb.side.both{color:#0e9384}
+@media (prefers-color-scheme: dark){.tb.side.be{color:#7ea2ff}.tb.side.fe{color:#ff7fbf}.tb.side.both{color:#4fd1c1}}
+.stacksplit{display:grid;gap:4px;margin:8px 0 10px;max-width:420px}
+.stacksplit.compact{margin:6px 0 2px;gap:2px}
+.ss-row{display:grid;grid-template-columns:64px minmax(0,1fr) 38px;align-items:center;gap:8px;font-size:13px;font-weight:700}
+.stacksplit.compact .ss-row{font-size:12px;grid-template-columns:58px minmax(0,1fr) 34px}
+.ss-bar{height:7px;border-radius:99px;background:var(--line);overflow:hidden}
+.ss-bar span{display:block;height:100%;border-radius:99px;transition:width 1s cubic-bezier(.2,.7,.2,1)}
+.ss-row.be .ss-label{color:#2f62d9}.ss-row.be .ss-bar span{background:#2f62d9}
+.ss-row.fe .ss-label{color:#c0267a}.ss-row.fe .ss-bar span{background:#c0267a}
+.ss-num{color:var(--soft);text-align:right}
+
+/* =====================================================================
+   ANANSE additions
+   ===================================================================== */
+/* Brand mark: a small spider on a green disc */
+.brand i{background:var(--pepper)}
+.brand i svg{width:24px;height:24px}
+
+/* The milestones board as a silk thread: pale band, dew-drop beads, coloured progress */
+.road-base{stroke:color-mix(in srgb,var(--pepper) 10%,var(--bg))}
+.road-lane{stroke:color-mix(in srgb,var(--soft) 55%,transparent);stroke-width:2;stroke-dasharray:1 16;opacity:.8}
+.road-sumbar span,.build-bar span{background:linear-gradient(90deg,#1d6b3c,#2f62d9,#0e9384,#c0267a,#d97a00,#e3a008);background-size:600px 100%}
+.road-wrap{background:radial-gradient(circle at 12% 8%,color-mix(in srgb,var(--pepper) 6%,transparent),transparent 40%)}
+.lane-track{background:linear-gradient(transparent 69px,color-mix(in srgb,var(--soft) 45%,transparent) 69px 71px,transparent 71px)}
+.lane-fill{top:68px;height:4px}
+
+/* Spiders */
+.spider{position:relative;display:block;width:112px;height:52px;color:var(--soft);filter:drop-shadow(0 3px 2px #0003)}
+.spider svg{display:block;width:100%;height:100%;overflow:visible}
+@media (prefers-reduced-motion: no-preference){
+  .spider .sp-body{animation:spbob 1.6s ease-in-out infinite}
+  @keyframes spbob{50%{transform:translateY(-.8px)}}
+  .spider.moving .sp-leg.a{animation:spstep .32s ease-in-out infinite alternate}
+  .spider.moving .sp-leg.b{animation:spstep .32s ease-in-out infinite alternate-reverse}
+  @keyframes spstep{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}
+  .road-car .sp-legs{animation:spscuttle .5s ease-in-out infinite alternate;transform-origin:40px 17px}
+  @keyframes spscuttle{from{transform:scaleY(.94)}to{transform:scaleY(1.04)}}
+}
+
+/* The agent loop on the Team page */
+.loop{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:12px;counter-reset:step}
+.loop>div{border:1px solid var(--line);border-radius:16px;background:var(--card);padding:12px 14px;position:relative}
+.loop>div::before{counter-increment:step;content:counter(step);position:absolute;top:-10px;left:-6px;width:24px;height:24px;border-radius:50%;background:var(--pepper);color:#fff;display:grid;place-items:center;font:800 13px "Baloo 2"}
+.loop b{display:block;font-family:"Baloo 2";font-size:18px;line-height:1.1}
+.loop small{display:block;color:var(--soft);font-size:13.5px;margin-top:2px}
+.loop em{display:inline-block;margin-top:6px;font-style:normal;font-size:12px;font-weight:800;color:var(--pepper)}
+@media (max-width:900px){.loop{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Action cards (How it works page) */
+.acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:20px}
+@media (max-width:900px){.acts{grid-template-columns:minmax(0,1fr)}}
+.act{border:2px solid var(--line);border-radius:22px;background:var(--card);padding:16px 18px;display:grid;gap:8px;align-content:start}
+.act h3{display:flex;align-items:center;gap:10px}
+.act h3 span{font:800 12px "Nunito Sans";letter-spacing:.08em;padding:3px 10px;border-radius:99px;color:#fff}
+.act.diag{border-color:color-mix(in srgb,#1d6b3c 45%,var(--line))}.act.diag h3 span{background:#1d6b3c}
+.act.ret{border-color:color-mix(in srgb,#d97a00 45%,var(--line))}.act.ret h3 span{background:#d97a00}
+.act.ref{border-color:color-mix(in srgb,#2f62d9 45%,var(--line))}.act.ref h3 span{background:#2f62d9}
+.act p{margin:0;font-size:15px}
+.act .when{color:var(--soft);font-size:14px}
+.act .card{border-radius:14px;background:var(--bg);border:1px solid var(--line);padding:10px 12px;font-size:14px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px;margin-top:18px}
+.figs figure{margin:0;border:1px solid var(--line);border-radius:18px;background:#fff;padding:10px}
+.figs img{display:block;width:100%;height:auto;border-radius:10px}
+.figs figcaption{color:#5b6a60;font-size:14px;padding:8px 4px 2px}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:16px}
+.nums div{border:1px solid var(--line);border-radius:16px;background:var(--card);padding:12px 14px}
+.nums b{display:block;font:800 28px/1 "Baloo 2";color:var(--pepper)}
+.nums small{color:var(--soft);font-size:13.5px}
+.deadline{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;margin-top:14px;padding:12px 16px;border-radius:16px;border:2px solid var(--palm);background:var(--palm-soft)}
+.deadline b{font:800 20px "Baloo 2"}
+.deadline span{color:var(--soft);font-size:15px}
+.act h3{align-items:flex-start;flex-wrap:wrap}
+.act h3 span{flex:none;margin-top:3px}
+.figs figure.wide{grid-column:1/-1}
