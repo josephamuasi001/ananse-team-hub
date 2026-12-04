@@ -32,7 +32,7 @@ The hub reads the ANANSE repo (`josephamuasi001/Ananse-----`) every 5 minutes, a
 - **Automatic tasks** (marked *auto*): "Open your code PR", "Open your writing PR", "Review and merge a teammate's PR" and "Link your Git email" tick themselves.
 - **Code or writing.** A commit or PR counts as *writing* when every file it changes is under `docs/`, a `*.md` file or slides; otherwise it counts as *code*. Targets per member: 5 commits (at least 2 code and 2 writing), 2 PRs opened, 1 teammate PR merged.
 - **By hand.** Tasks with no trace in a PR (Kaggle runs, checks against sources, photos, uploads, meetings, the viva) are ticked by hand.
-- GitHub usernames are in `server/src/seed/data.ts`. **Sadiq's is still missing:** add `github:"<username>"` to his entry and run `npm run seed`.
+- GitHub usernames are in `server/src/seed/data.ts`: josephamuasi001 (Joseph), Rolie-CODE (Roland), anobea (Gladys), Afi-1 (Wendy), DIQ7 (Sadiq).
 - **Set-up:** add `GITHUB_TOKEN` on Render (Environment): a GitHub token that can read the ANANSE repo. Without it, everything is ticked by hand. To preview a check without changing anything: `GITHUB_TOKEN=... npm run github:check --prefix server`.
 
 ## Stack

@@ -134,7 +134,7 @@ const GUIDES: Record<string, Guide> = {
 
   "Add every teammate as a collaborator on the ANANSE repo": g("All five members can push a branch and open a PR.", [
     `Open ${REPO} → **Settings → Collaborators → Add people**.`,
-    "Invite Roland (Rolie-CODE), Gladys (anobea), Wendy (Afi-1) and Sadiq (ask him for his username) with **Write** access.",
+    "Invite Roland (Rolie-CODE), Gladys (anobea), Wendy (Afi-1) and Sadiq (DIQ7) with **Write** access.",
     "Check each one has accepted (they show as collaborators, not “pending”).",
     "Optional: **Settings → Branches → Add rule** for `main`: require a pull request with 1 approval before merging.",
   ]),

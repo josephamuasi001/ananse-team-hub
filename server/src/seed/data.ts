@@ -106,7 +106,7 @@ export const M: MemberData[] = [
     [4,"Write M4 §4 (safety and abstention demonstration) in your own words","d"],[4,T.review,"b"],
     [5,"Make the slides (about 10)","d"],[5,"Record and edit the 5–8 minute demo video with docs/06_Demo_Script.md","-"],[5,"Rewrite report §4 (implementation: the interface) in your own words","d"],[5,T.prDocs,"d"],[5,T.row,"d"],
     [6,"Upload the demo video (06_Demonstration.mp4) and the slides","-"],[6,"Practise explaining how a photo becomes a card (app.py → agent → cards) out loud","-"],[6,T.mock,"-"],[6,T.viva,"-"]]},
- {id:"sadiq",name:"Sadiq Moro Ayariga",init:"SM",sid:"22273207",role:"Testing · Quality gate & evaluation",
+ {id:"sadiq",name:"Sadiq Moro Ayariga",init:"SM",sid:"22273207",github:"DIQ7",role:"Testing · Quality gate & evaluation",
   feature:"The photo-quality gate, the automated tests, the evaluation tables and the field check",
   models:["ananse/quality.py","tests/","evaluation/"],branches:["code/<task>-sadiq","docs/<task>-sadiq"],
   tasks:["Owns quality.py (blur and brightness) and the pytest tests","Adds a test of his own and reviews every PR before it's merged","Runs the field check on the team's own photos","Re-runs the evaluation tables and checks nothing changed","Writes the evaluation sections of the report"],
