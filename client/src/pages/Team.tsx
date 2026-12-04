@@ -60,7 +60,7 @@ export default function Team() {
       <div className="stack">
         <div><h3 style={{ marginBottom: 10 }}>The agent loop: who builds each step</h3>
           <div className="loop">
-            <div><b>Photo + crop</b><small>The farmer picks cassava or maize and takes one leaf photo</small><em>Wendy · app.py</em></div>
+            <div><b>Photo + crop</b><small>The farmer picks cassava or maize and takes one leaf photo</small><em>Joseph · app.py → Wendy · pipeline.py</em></div>
             <div><b>Quality gate</b><small>Too blurry, dark or bright? → RETAKE</small><em>Sadiq · quality.py</em></div>
             <div><b>Model</b><small>MobileNetV2 (TFLite), calibrated, masked to the chosen crop</small><em>Roland · notebooks 02–04</em></div>
             <div><b>Decision</b><small>Confident enough → DIAGNOSE, otherwise → REFER</small><em>Joseph · agent.py</em></div>

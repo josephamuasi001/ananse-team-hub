@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { api, getToken } from "../lib/api";
+import { useCall } from "../lib/call";
 import { useHub } from "../lib/hub";
 import { canShareScreen, getLocalMedia, MeetingClient, REACTIONS, type MeetEvent } from "../lib/meeting";
 import { canRecord, MeetingRecorder, type RecTile } from "../lib/recorder";
@@ -8,20 +9,49 @@ import { timeOf } from "../lib/time";
 import { Avatar } from "../components/Avatar";
 
 const roomTitle = (room: string) => (room === "team" ? "Team meeting room" : "Meeting: " + room.replace(/-/g, " "));
+const roomName = (room: string) => (room === "team" ? "the team meeting" : `the “${room.replace(/-/g, " ")}” meeting`);
 
+/**
+ * The meeting page. Once you join, the call itself lives in <CallDock> (in the layout), so it keeps
+ * going while you visit other pages; this page then shows nothing and the dock fills the screen.
+ */
 export default function Meet() {
   const { room = "team" } = useParams();
   const { user, authChecked } = useHub();
-  const [client, setClient] = useState<MeetingClient | null>(null);
+  const { call, start, end } = useCall();
   const [guest, setGuest] = useState("");
   const valid = /^[a-z0-9-]{1,40}$/.test(room);
 
   if (!valid) return <Shell><h1>That meeting link isn't valid</h1><p className="lede"><Link to="/meetings">Back to meetings</Link></p></Shell>;
+  if (call?.room === room) return null; // the dock shows the meeting full screen
+  if (call) {
+    return (
+      <Shell>
+        <h1>You're already in a meeting</h1>
+        <p className="lede">You're in {roomName(call.room)}. Leave it first to join {roomName(room)}.</p>
+        <p style={{ marginTop: 20, display: "flex", gap: 10, flexWrap: "wrap" }}>
+          <Link className="btn" to={`/meet/${call.room}`}>Back to my meeting</Link>
+          <button type="button" className="btn ghost" onClick={end}>Leave it and join this one</button>
+        </p>
+      </Shell>
+    );
+  }
   if (!authChecked) return <Shell><p className="lede">Loading…</p></Shell>;
   if (!user && !guest) return <GuestName room={room} onDone={setGuest} />;
   const me = user ? { name: user.name, member: user.member as string | undefined } : { name: guest + " (guest)", member: undefined };
-  if (!client) return <Lobby room={room} me={me} guest={user ? "" : guest} onJoin={setClient} />;
-  return <Room client={client} room={room} me={me} />;
+  return <Lobby room={room} me={me} guest={user ? "" : guest} onJoin={client => start({ client, room, me })} />;
+}
+
+/**
+ * The call you're in, shown on every page: full screen on its meeting page, a small floating
+ * window anywhere else. It stays mounted while you browse, so sound, video and recording carry on.
+ */
+export function CallDock() {
+  const { call, end } = useCall();
+  const { pathname } = useLocation();
+  if (!call) return null;
+  const full = pathname === `/meet/${call.room}` || (call.room === "team" && pathname === "/meet");
+  return <Room client={call.client} room={call.room} me={call.me} mini={!full} onEnd={end} />;
 }
 
 const GUEST_KEY = "ananse-guest-name";
@@ -256,7 +286,7 @@ function Tile(p: TileProps) {
   );
 }
 
-function Room({ client, room, me }: { client: MeetingClient; room: string; me: { name: string; member?: string } }) {
+function Room({ client, room, me, mini, onEnd }: { client: MeetingClient; room: string; me: { name: string; member?: string }; mini: boolean; onEnd: () => void }) {
   useSyncExternalStore(client.subscribe, client.getVersion);
   const user = me;
   const navigate = useNavigate();
@@ -313,10 +343,12 @@ function Room({ client, room, me }: { client: MeetingClient; room: string; me: {
   const leave = useCallback(async () => {
     if (recorder.current) await saveRecording();
     client.leave();
-    navigate("/meetings");
-  }, [client, navigate, saveRecording]);
+    onEnd();
+    if (!mini) navigate("/meetings");
+  }, [client, navigate, saveRecording, onEnd, mini]);
 
-  // Leave the call when this page goes away (tab closed or navigated elsewhere).
+  // Leave the call when it ends or the tab closes. Moving to another hub page doesn't end it:
+  // the call shrinks to a small window instead.
   useEffect(() => {
     let alive = true;
     const bye = () => client.leave();
@@ -356,13 +388,20 @@ function Room({ client, room, me }: { client: MeetingClient; room: string; me: {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [client]);
-  useEffect(() => { client.setChatOpen(panel === "chat"); }, [client, panel]);
+  useEffect(() => { client.setChatOpen(!mini && panel === "chat"); }, [client, panel, mini]);
 
   const self = { id: "self", stream: client.camView, self: true, showVideo: !!client.camView, mirror: true, name: user?.name ?? "You", initials: initialsOf(user?.name), member: user?.member, mic: s.mic, hand: s.hand, sharing: s.sharing };
   const sharer = s.sharing ? null : peers.find(p => p.sharing) ?? null;
   const galleryPeers = peers.filter(p => p !== sharer);
   const levels = useCallLevels(client);
   const mutedPeers = peers.filter(p => !p.mic);
+
+  // Who the small window shows: a screen being shared, else the last person who spoke, else someone on camera.
+  const lastSpeaker = useRef<string | null>(null);
+  const loudest = peers.reduce<{ id: string; l: number } | null>((b, p) => { const l = levels[p.id] ?? 0; return l >= 2 && (!b || l > b.l) ? { id: p.id, l } : b; }, null);
+  if (loudest) lastSpeaker.current = loudest.id;
+  const featured = sharer ?? peers.find(p => p.id === lastSpeaker.current) ?? peers.find(p => p.cam) ?? peers[0] ?? null;
+  const noVideo = useCallback(() => {}, []);
 
   // What the recorder draws (kept fresh on every render).
   tilesRef.current = [
@@ -373,30 +412,65 @@ function Room({ client, room, me }: { client: MeetingClient; room: string; me: {
   ];
 
   if (client.status === "error") {
-    return <Shell><h1>Couldn't join the meeting</h1><p className="lede">{client.error}</p><p style={{ marginTop: 20 }}><Link className="btn" to="/meetings">Back to meetings</Link></p></Shell>;
+    if (mini) {
+      return (
+        <div className="meet mini" role="alert">
+          <div className="mini-head"><b>Couldn't join the meeting</b></div>
+          <p className="mini-err">{client.error}</p>
+          <div className="mini-bar"><button type="button" className="btn sm" onClick={onEnd}>Close</button></div>
+        </div>
+      );
+    }
+    return <Shell><h1>Couldn't join the meeting</h1><p className="lede">{client.error}</p><p style={{ marginTop: 20 }}><button type="button" className="btn" onClick={() => { onEnd(); navigate("/meetings"); }}>Back to meetings</button></p></Shell>;
   }
 
   const recSecs = recorder.current ? Math.floor((Date.now() - recorder.current.startedAt) / 1000) : 0;
   const hands = [{ id: "self", name: "You", hand: s.hand }, ...peers].filter(p => p.hand);
   const count = peers.length + 1;
 
+  const fullPath = `/meet/${room}`;
+
   return (
-    <div className="meet">
-      <div className="meet-top">
+    <div className={"meet" + (mini ? " mini" : "")} role={mini ? "region" : undefined} aria-label={mini ? "Meeting in progress" : undefined}>
+      {mini ? (
+        <>
+          <div className="mini-head">
+            <span className="mini-live" aria-hidden="true" />
+            <b>{roomTitle(room)}</b>
+            <span className="mini-meta">{count} {count === 1 ? "person" : "people"}{client.status === "reconnecting" ? " · Reconnecting…" : client.status !== "joined" ? " · Connecting…" : ""}</span>
+            {client.recorders.length ? <span className="mini-rec" title={`Recording: ${client.recorders.join(", ")}`}>● REC</span> : null}
+          </div>
+          <Link to={fullPath} className="mini-view" aria-label="Open the meeting">
+            {featured ? (
+              <Tile id={"mini-" + featured.id} stream={featured.stream} showVideo={featured.cam || featured.sharing} name={featured.sharing ? `${featured.name} (screen)` : featured.name} initials={featured.initials} member={featured.member} mic={featured.mic} hand={featured.hand} sharing={false} conn={featured.conn} blocked={featured.blocked} onVideo={noVideo} level={levels[featured.id]} />
+            ) : (
+              <Tile id="mini-self" stream={client.camView} self showVideo={!!client.camView} mirror name={self.name} initials={self.initials} member={self.member} mic={s.mic} hand={s.hand} sharing={false} onVideo={noVideo} level={levels.self} />
+            )}
+          </Link>
+          <div className="mini-bar" role="toolbar" aria-label="Meeting controls">
+            <button type="button" className={"mini-btn" + (s.mic ? "" : " off")} aria-pressed={s.mic} onClick={() => void client.toggleMic()} title={s.mic ? "Mute (Alt+A)" : "Unmute (Alt+A)"}>{s.mic ? "🎙" : "🔇"}<span className="sr">{s.mic ? "Mute" : "Unmute"}</span></button>
+            <button type="button" className={"mini-btn" + (s.cam ? "" : " off")} aria-pressed={s.cam} onClick={() => void client.toggleCam()} title={s.cam ? "Stop video (Alt+V)" : "Start video (Alt+V)"}>📷<span className="sr">{s.cam ? "Stop video" : "Start video"}</span></button>
+            <button type="button" className={"mini-btn" + (s.hand ? " accent" : "")} aria-pressed={s.hand} onClick={() => client.toggleHand()} title={s.hand ? "Lower hand" : "Raise hand"}>✋<span className="sr">{s.hand ? "Lower hand" : "Raise hand"}</span></button>
+            <Link to={fullPath} className="mini-btn wide" title="Back to the meeting">⤢ Open{client.unread ? <span className="badge">{client.unread}</span> : null}</Link>
+            <button type="button" className="mini-btn leave" onClick={() => void leave()} title="Leave the meeting">Leave</button>
+          </div>
+        </>
+      ) : null}
+      {!mini ? <div className="meet-top">
         <b>{roomTitle(room)}</b>
         <span className="mt-meta">{count} {count === 1 ? "person" : "people"}{client.status !== "joined" ? (client.status === "reconnecting" ? " · Reconnecting…" : " · Connecting…") : ""}</span>
         {client.recorders.length ? <span className="mt-rec" role="status">● Recording{recording ? ` ${fmtSecs(recSecs)}` : ""} · {client.recorders.join(", ")}</span> : null}
         {hands.length ? <span className="mt-hands">✋ {hands.map(h => h.name).join(", ")}</span> : null}
         <span className="mt-right">
           {recFile ? <a className="linkbtn" href={recFile.url} download={recFile.name}>Download recording</a> : null}
-          <CopyLink />
+          <CopyLink room={room} />
         </span>
-      </div>
+      </div> : null}
 
-      {!client.hasRelay && client.status === "joined" ? (
+      {!mini && !client.hasRelay && client.status === "joined" ? (
         <div className="relaywarn" role="status">No relay server is set up yet, so people on mobile data or strict Wi-Fi may not be able to see or hear each other.</div>
       ) : null}
-      {client.status === "joined" && (!client.mic || client.micError) ? (
+      {!mini && client.status === "joined" && (!client.mic || client.micError) ? (
         <div className="micwarn" role="alert">
           <span>🎙 {client.micError || "Your microphone isn't on, so nobody can hear you."}</span>
           <button type="button" className="btn sm" onClick={() => void client.toggleMic()}>Turn on microphone</button>
@@ -411,7 +485,8 @@ function Room({ client, room, me }: { client: MeetingClient; room: string; me: {
           }}>Turn on sound</button>
         </div>
       ) : null}
-      <div className="meet-main">
+      {/* Stays mounted (hidden) in the small window, so the recording keeps drawing everyone. */}
+      <div className="meet-main" aria-hidden={mini || undefined} inert={mini || undefined}>
         <div className={"stage" + (sharer || s.sharing ? " spot" : "")}>
           {sharer ? (
             <div className="spotlight">
@@ -434,7 +509,7 @@ function Room({ client, room, me }: { client: MeetingClient; room: string; me: {
           </div>
         </div>
 
-        {panel ? (
+        {panel && !mini ? (
           <aside className="mpanel" aria-label={panel === "chat" ? "Chat" : "Participants"}>
             <div className="mp-head"><h3>{panel === "chat" ? "Chat" : `People (${count})`}</h3><button type="button" className="eb-x" aria-label="Close panel" onClick={() => setPanel(null)}>×</button></div>
             {panel === "people" && mutedPeers.length ? (
@@ -453,7 +528,7 @@ function Room({ client, room, me }: { client: MeetingClient; room: string; me: {
         ) : null}
       </div>
 
-      <div className="meet-bar" role="toolbar" aria-label="Meeting controls">
+      {!mini ? <div className="meet-bar" role="toolbar" aria-label="Meeting controls">
         <CtlBtn on={s.mic} icon={s.mic ? "🎙" : "🔇"} label={s.mic ? "Mute" : "Unmute"} onClick={() => void client.toggleMic()} off={!s.mic} />
         <CtlBtn on={s.cam} icon="📷" label={s.cam ? "Stop video" : "Start video"} onClick={() => void client.toggleCam()} off={!s.cam} />
         {canShareScreen() ? <CtlBtn on={s.sharing} icon="🖥" label={s.sharing ? "Stop share" : "Share screen"} onClick={() => void client.toggleShare()} accent={s.sharing} /> : null}
@@ -466,7 +541,7 @@ function Room({ client, room, me }: { client: MeetingClient; room: string; me: {
         <CtlBtn on={panel === "people"} icon="👥" label={`People`} badge={count} badgeQuiet onClick={() => setPanel(p => (p === "people" ? null : "people"))} />
         {canRecord() ? <CtlBtn on={recording} icon="⏺" label={recording ? "Stop recording" : "Record"} onClick={toggleRecord} accent={recording} /> : null}
         <button type="button" className="mctl leave" onClick={() => void leave()}><span className="ic">⏏</span><span>Leave</span></button>
-      </div>
+      </div> : null}
 
       {ask && !s.mic ? (
         <div className="askprompt" role="alertdialog" aria-label="Asked to unmute">
@@ -514,9 +589,9 @@ function Chat({ client }: { client: MeetingClient }) {
   );
 }
 
-function CopyLink() {
+function CopyLink({ room }: { room: string }) {
   const [done, setDone] = useState(false);
-  const url = useMemo(() => location.href.split("?")[0], []);
+  const url = useMemo(() => `${location.origin}/meet/${room}`, [room]);
   return (
     <button type="button" className="linkbtn" onClick={() => { void navigator.clipboard?.writeText(url).then(() => { setDone(true); setTimeout(() => setDone(false), 2000); }); }}>
       {done ? "Link copied ✓" : "Copy invite link"}

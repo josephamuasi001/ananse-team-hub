@@ -1,6 +1,8 @@
 import { useEffect } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router";
+import { useCall } from "../lib/call";
 import { useHub } from "../lib/hub";
+import { CallDock } from "../pages/Meet";
 import { first } from "../lib/logic";
 import { EventBanner, NotifyBell, useReminders, useUnread } from "./Notify";
 
@@ -10,6 +12,7 @@ export default function Layout() {
   const { pathname, hash } = useLocation();
   const navigate = useNavigate();
   const { user, logout, members, chat } = useHub();
+  const { call, end: endCall } = useCall();
   const unreadChat = useUnread("chat", chat, user?.member);
   useReminders();
 
@@ -42,7 +45,7 @@ export default function Layout() {
           {user ? (
             <>
               <Link to={"/" + user.member} className="me" title={`Logged in as ${user.name}`}>{me ? first(me) : user.name.split(" ")[0]}</Link>
-              <button type="button" className="navbtn" onClick={() => { logout(); navigate("/team"); }}>Log out</button>
+              <button type="button" className="navbtn" onClick={() => { if (call) { call.client.leave(); endCall(); } logout(); navigate("/team"); }}>Log out</button>
             </>
           ) : (
             <Link to="/login" aria-current={seg === "login" || seg === "register" ? "page" : undefined}>Log in</Link>
@@ -53,6 +56,7 @@ export default function Layout() {
 
       <main>
         <Outlet />
+        <CallDock />
       </main>
 
       {inMeeting ? null : <footer className="band"><div className="wrap">ANANSE · a crop disease agent for Ghanaian smallholder farmers · DCIT 313 · University of Ghana, Legon</div></footer>}

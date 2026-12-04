@@ -132,7 +132,7 @@ export function useReminders() {
         if (now >= at && now < at + 10 * 60_000 && !sent.includes(key)) {
           sent.push(key); changed = true;
           const n = new Notification(`${e.title} ${text}`, { body: `${whenLabel(e.startsAt)} GMT${e.online ? " · Click to join the meeting" : ""}`, tag: key, icon: "/favicon.svg" });
-          n.onclick = () => { window.focus(); if (e.online) location.assign(`/meet/${e.room}`); n.close(); };
+          n.onclick = () => { window.focus(); if (e.online) { history.pushState(null, "", `/meet/${e.room}`); dispatchEvent(new PopStateEvent("popstate")); } n.close(); };
         }
       }
     }

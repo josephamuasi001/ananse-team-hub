@@ -330,8 +330,8 @@ nav.views .bell{font-size:19px;padding:10px 12px;position:relative}
 .steps small{color:#7a6d64}
 .stars{color:#f2b705;font-size:26px;letter-spacing:2px}.stars span{color:#e4dcd4}
 /* The meeting fills the screen below the top bar, whatever height the bar wraps to. */
-#root:has(.meet){height:100dvh;min-height:0}
-#root:has(.meet) main{min-height:0;display:flex;flex-direction:column}
+#root:has(.meet:not(.mini)){height:100dvh;min-height:0}
+#root:has(.meet:not(.mini)) main{min-height:0;display:flex;flex-direction:column}
 /* With Meetings and the bell added, tighten the nav a little so it stays on one line on laptops. */
 @media(max-width:1440px){nav.views{gap:2px}nav.views a,nav.views .navbtn{padding:10px 11px}nav.views .bell{padding:10px 8px}}
 
@@ -928,3 +928,29 @@ nav.views a.chatlink{position:relative}
 .act h3{align-items:flex-start;flex-wrap:wrap}
 .act h3 span{flex:none;margin-top:3px}
 .figs figure.wide{grid-column:1/-1}
+
+/* The meeting as a small floating window while you browse other pages (the call keeps going). */
+.meet.mini{position:fixed;right:16px;bottom:16px;z-index:60;width:min(320px,calc(100vw - 24px));min-height:0;display:flex;flex-direction:column;border-radius:18px;box-shadow:0 18px 48px -12px #000a,0 0 0 1px #ffffff1a}
+.meet.mini .meet-main{position:absolute;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none;padding:0}
+.mini-head{display:flex;align-items:center;gap:8px;padding:9px 12px 7px;font-size:13px;min-width:0}
+.mini-head b{font-family:"Baloo 2";font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.mini-meta{color:var(--msoft);white-space:nowrap}
+.mini-live{flex:0 0 auto;width:9px;height:9px;border-radius:50%;background:#5fd39a;box-shadow:0 0 0 3px #5fd39a33}
+.mini-rec{margin-left:auto;color:#ff6b57;font-weight:800;font-size:12px;white-space:nowrap}
+.mini-view{display:block;margin:0 10px;height:170px;border-radius:12px;color:inherit;text-decoration:none}
+.mini-view .mtile{height:100%;border-radius:12px}
+.mini-view .mav span{width:58px;font-size:22px}
+.mini-view .mname{font-size:12px;padding:2px 8px;bottom:6px;left:6px}
+.mini-bar{display:flex;gap:6px;padding:9px 10px 10px;align-items:center}
+.mini-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:40px;height:38px;padding:0 10px;border:0;border-radius:11px;background:#2e2620;color:#f4ece4;font:700 13px "Nunito Sans";cursor:pointer;text-decoration:none}
+.mini-btn:hover{background:#3b3129}
+.mini-btn.off{color:#ff8a70}
+.mini-btn.accent{background:#3a2f12;color:#f5c23a}
+.mini-btn.wide{flex:1}
+.mini-btn .badge{top:-6px;right:-6px}
+.mini-btn.leave{background:#c0392b;color:#fff}.mini-btn.leave:hover{background:#a5301f}
+.mini-err{margin:0 12px;color:#ffb4a6;font-size:14px}
+.meet.mini .toasts{bottom:auto;top:-8px;transform:translate(-50%,-100%);width:300px}
+.meet.mini .askprompt{position:static;transform:none;margin:0 10px 8px;animation:none}
+@media(max-width:520px){.meet.mini{right:12px;left:12px;bottom:12px;width:auto}.mini-view{height:130px}}
+@media print{.meet.mini{display:none}}

@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import "./styles.css";
 import { HubProvider } from "./lib/hub";
+import { CallProvider } from "./lib/call";
 import Layout from "./components/Layout";
 import Team from "./pages/Team";
 import MemberPage from "./pages/MemberPage";
@@ -18,6 +19,7 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <HubProvider>
       <BrowserRouter>
+        <CallProvider>
         <Routes>
           <Route element={<Layout />}>
             <Route index element={<Team />} />
@@ -36,6 +38,7 @@ createRoot(document.getElementById("root")!).render(
             <Route path="*" element={<Navigate to="/team" replace />} />
           </Route>
         </Routes>
+        </CallProvider>
       </BrowserRouter>
     </HubProvider>
   </StrictMode>

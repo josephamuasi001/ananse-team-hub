@@ -239,7 +239,7 @@ const GUIDES: Record<string, Guide> = {
 
   "Wire the real model and agent into the app (with Wendy)": g("`python app.py` runs a real photo through quality → model → decide() → log and shows the right card.", [
     "Sit together with Wendy (in person or in a hub meeting) and work on one branch: `integrate`.",
-    "In `app.py`, replace the fake predictor: check quality, run the TFLite model from `ananse/model.py`, call `decide()`, call `log_case()`, then show the card for the action.",
+    "In `app.py`, replace the fake predictor with Wendy's `predict(image, crop)` from `ananse/pipeline.py` (fake mode off). The app only shows what `predict()` returns; the pipeline does quality, the model, `decide()` and the log.",
     "Try one photo of each kind: a clear leaf, a blurry photo, a non-leaf. Check `logs/cases.csv` gets a row each time.",
     "Run `pytest`; everything must still pass.",
     "Both of you commit your own parts of the change from your own accounts.",
@@ -494,7 +494,7 @@ const GUIDES: Record<string, Guide> = {
     "Show one real failure image and explain why the model got it wrong.",
   ]),
 
-  /* ---------------------------------------------------------------- Wendy */
+  /* ------------------------------------------------- Joseph: the app screens and cards */
 
   "Wireframe the 3 screens: input, diagnosis, retake or refer": g("`docs/wireframes.md` (or images in `docs/`) shows the input screen and the result screens, agreed by the team.", [
     "Sketch on paper or in Figma/Excalidraw: (1) input: pick crop, take or upload photo; (2) the DIAGNOSE card; (3) the RETAKE card with a tip, and the REFER card.",
@@ -506,14 +506,14 @@ const GUIDES: Record<string, Guide> = {
   "Gradio app skeleton with a fake predictor (app.py)": g("`python app.py` opens a Gradio page where you pick a crop, upload a photo and get a result from a fake predictor.", [
     BRANCH("app-skeleton"),
     "Install Gradio and make `app.py` with a `gr.Blocks` layout: a crop radio (cassava/maize), an image input, a button and an output area.",
-    "Write a `fake_predict(image, crop)` that returns a made-up action and label so you can build the screens before the model exists.",
+    "Call Wendy's `predict(image, crop)` in fake mode (`config.json` → `\"fake_predict\": true`). Until her skeleton is merged, write a tiny `fake_predict()` that returns the same fields she agreed in the pipeline contract.",
     "Run `python app.py` and open http://127.0.0.1:7860.",
     OWN_COMMITS,
     PR_LINE,
   ], "The fake predictor means nobody waits for the model: you build the UI in parallel."),
 
   "Show all three card types from the fake predictor": g("The app can show a DIAGNOSE, a RETAKE and a REFER card (choose which in fake mode).", [
-    "Make the fake predictor return each action in turn (or based on the file name) so you can see all three.",
+    "Make the fake predictor return each action in turn (or based on the file name) so you can see all three. Use the fields from Wendy's pipeline contract, so the real data drops straight in.",
     "Build each card's layout following the wireframes.",
     "Take a quick screenshot of each and post them in the Chat.",
     PR_LINE,
@@ -521,7 +521,7 @@ const GUIDES: Record<string, Guide> = {
 
   "Result cards in plain words: diagnosis, retake tip, referral": g("The three cards read in plain words, the DIAGNOSE card uses the text from `guidance.json`, and every diagnosis says to confirm with an officer.", [
     BRANCH("result-cards"),
-    "Put the card text in `ananse/cards.py`: a function per action that returns the text or HTML.",
+    "Put the card text in `ananse/cards.py`: a function per action that takes what Wendy's `predict()` returns and gives back the text or HTML.",
     "DIAGNOSE: the disease name, the guidance card from `guidance.json` and its source, and “confirm with an extension officer”.",
     "RETAKE: the reason (blurry, too dark, too bright) and one tip (hold still, move to daylight, fill the frame with one leaf).",
     "REFER: say ANANSE isn't sure, and how to reach an extension officer.",
@@ -538,11 +538,76 @@ const GUIDES: Record<string, Guide> = {
 
   "Wire the real model and agent into the app (with Joseph)": g("`python app.py` runs a real photo through quality → model → decide() → log and shows the right card.", [
     "Sit together with Joseph (in person or in a hub meeting) and work on one branch: `integrate`.",
-    "Replace `fake_predict` with the real pipeline: Sadiq's quality check, Roland's model, Joseph's `decide()` and `log_case()`. Keep fake mode behind a `config.json` flag for demos without the model.",
+    "Turn fake mode off in `config.json` and check `predict()` uses the real parts: Sadiq's quality check, Roland's TFLite model, Joseph's `decide()` and `log_case()`. Joseph points `app.py` at your `predict()`. Keep the fake mode flag for demos without the model.",
     "Try a clear leaf, a blurry photo and a non-leaf; check the card and the log row for each.",
     "Run `pytest`. Both of you commit your own parts from your own accounts.",
     PR_LINE,
   ]),
+
+  /* ------------------------------------------------- Wendy: the pipeline behind the app */
+
+  "Write the pipeline contract: what predict() takes and returns": g("`docs/pipeline.md` says what `predict(image, crop)` takes and returns for each action, and Joseph, Sadiq and Roland have agreed it in the Chat.", [
+    BRANCH("docs/pipeline-contract"),
+    "In: the photo (a PIL image or a numpy array) and the crop (`\"cassava\"` or `\"maize\"`).",
+    "Out: one dict, e.g. `{action, label, confidence, reason, guidance, case_id}`. Write what each field holds for DIAGNOSE, RETAKE and REFER (RETAKE has a `reason` but no `label`).",
+    "List what you call and from whom: Sadiq's `check_quality()`, Roland's model file in `models/`, Joseph's `decide()` and `log_case()`. Agree the names with each of them in the Chat.",
+    "Say what happens on bad input (not an image, an unknown crop): a clear error, never a crash.",
+    PR_LINE,
+  ], "Agreeing the shape first lets Joseph build the screens and you build the pipeline at the same time."),
+
+  "Pipeline skeleton: predict(image, crop) in ananse/pipeline.py with a fake mode": g("`from ananse.pipeline import predict` works, and in fake mode it returns a valid result for each action.", [
+    BRANCH("pipeline"),
+    "Create `ananse/pipeline.py` with `predict(image, crop, cfg)` and a docstring that matches the contract.",
+    "Add `\"fake_predict\": true` to `config.json`. In fake mode return a made-up DIAGNOSE, RETAKE or REFER (e.g. by the image's size or a counter) in exactly the agreed shape.",
+    "Tell Joseph in the Chat when it's merged, so `app.py` can call it.",
+    NO_HARDCODE,
+    OWN_COMMITS,
+    PR_LINE,
+  ], "The fake mode means nobody waits for the model: Joseph builds the screens against it today."),
+
+  "Card data for all three actions: predict() returns what the app shows": g("For each action, `predict()` returns everything the card needs, and the guidance comes from `guidance.json`.", [
+    "DIAGNOSE: look up the label in Gladys's `guidance.json` and return its text and source with the result.",
+    "RETAKE: return the reason from the quality check (`blurry`, `too_dark`, `too_bright`) so Joseph's card can show the right tip.",
+    "REFER: return the top guess and its confidence for the log, but mark it as not a diagnosis.",
+    "Return the raw confidence; Joseph's `cards.py` turns it into High or Medium. Never format text for the screen in the pipeline.",
+    PR_LINE,
+  ]),
+
+  "Load the TFLite model once at start-up (ananse/runtime.py)": g("`ananse/runtime.py` loads Roland's `.tflite` file once and `run(image)` returns the 12 class probabilities, matching Keras on a few test photos.", [
+    BRANCH("model-runtime"),
+    "Use the small runtime: `pip install tflite-runtime` (or `ai-edge-litert`); fall back to `tf.lite.Interpreter` locally if needed. Add it to `requirements.txt`.",
+    "Load the model once (module level or a cached function), call `allocate_tensors()`, and keep the input and output details.",
+    "Preprocess exactly like Roland's training: same size (224×224), same scaling. Ask Roland for his preprocessing function and reuse it rather than rewriting it.",
+    "Check: on 5 validation photos your probabilities match Roland's Keras output to about 3 decimal places.",
+    NO_HARDCODE,
+    OWN_COMMITS,
+    PR_LINE,
+  ], "Loading the model on every request is the most common reason a demo app is slow."),
+
+  "Chain quality → model → decide() → log in predict()": g("With fake mode off, `predict()` runs a real photo through the quality gate, the model, `decide()` and the logger, and returns the agreed result.", [
+    "Order: Sadiq's quality check first. If it fails, return RETAKE and **don't run the model**.",
+    "Otherwise run the model (`runtime.run`), pass the probabilities and crop to Joseph's `decide()`, then add the card data.",
+    "Call `log_case()` once per photo, whatever the action. No personal data: no names, no photo file, no location.",
+    "Catch errors in one place and return a clear message (e.g. REFER with a reason) instead of crashing the app.",
+    OWN_COMMITS,
+    PR_LINE,
+  ]),
+
+  "Tests for predict(): a clear leaf, a blurry photo, a non-leaf and bad input": g("`pytest tests/test_pipeline.py` passes and covers all three actions and bad input.", [
+    "Agree with Sadiq where the tests go and which small sample images to commit in `tests/images/`.",
+    "Test: a clear leaf gives DIAGNOSE or REFER with a label; a blurry photo gives RETAKE without running the model; bad input (not an image, crop `\"rice\"`) gives a clear error.",
+    "Test that every result has the agreed fields, and that one log row is written per call.",
+    "Run the whole suite (`pytest`): your change must not break anyone else's tests.",
+    PR_LINE,
+  ], "Sadiq reviews these. Tests with real sample photos are what make the viva demo safe."),
+
+  "Time predict() on the live app: under 2 s per image": g("`results/timing.md` shows the time per image for 20 photos on the live app, with the median under 2 s.", [
+    "Time `predict()` locally on 20 validation photos with `time.perf_counter()`; write the median and the slowest.",
+    "Do the same on the live Render link (the first request after sleep is slow: wake it first and leave that one out).",
+    "If it's over 2 s: check the model is loaded once, the image is resized before anything else, and nothing is printed or saved per request.",
+    "Give the numbers to Sadiq for the evaluation and to Joseph for the report.",
+    PR_LINE,
+  ], "The research question promises under 2 s per image on a CPU; this is where it's measured."),
 
   "Deploy the app on Render and test it on two phones": g("The app is live on a public link, and you tested it on two different phones.", [
     BRANCH("deploy"),
@@ -553,11 +618,13 @@ const GUIDES: Record<string, Guide> = {
     "Post the link in the Chat and add it to the README.",
   ], "The free plan sleeps when idle: open the link a minute before any demo."),
 
-  "Write report §5: interface, screens and guidance cards": SECTION("§5 Interface", [
-    "the screens (one screenshot each), and the design choices (plain words, confidence as a word, one action per card);",
+  "Write report §5: the app, its pipeline and deployment": SECTION("§5 The app, its pipeline and deployment", [
+    "the pipeline: photo → quality gate → model → decide() → card data → log, and why the model runs only when the photo is usable;",
+    "the screens (one screenshot each, from Joseph) and the design choices (plain words, confidence as a word, one action per card);",
+    "the deployment on Render and the timing per image (from `results/timing.md`);",
     "how a guidance card is chosen and shown with its source;",
     "the phone test: which phones, what worked, what you changed.",
-  ], "your screenshots, `guidance.json`"),
+  ], "your screenshots, `guidance.json`, `results/timing.md`"),
 
   "Take screenshots of all three cards for the report": g("Clear screenshots of the input screen and the DIAGNOSE, RETAKE and REFER cards are in `docs/figures/`.", [
     "Run the real app and make each card appear with a real photo.",
@@ -704,7 +771,7 @@ export const MILESTONE_GUIDES: MilestoneGuide[] = [
       "Joseph creates the folder structure, README and requirements, and sets up the chat, Kaggle and the Sunday check-in.",
       "Everyone accepts the invite, links their Git email and sets up Python 3.11 and Kaggle.",
       "Gladys downloads CCMT, removes duplicates and commits `data/splits.csv` (with Roland).",
-      "Wendy wireframes the screens; Sadiq writes the test plan and the decision cases.",
+      "Joseph wireframes the screens; Wendy agrees the pipeline contract; Sadiq writes the test plan and the decision cases.",
     ],
     doneWhen: "Every M1 task is ticked.",
   },
@@ -712,7 +779,7 @@ export const MILESTONE_GUIDES: MilestoneGuide[] = [
     goal: "The baseline is trained, the test list is frozen and M3 is handed in by 17 Dec.",
     steps: [
       "Roland trains the baseline and logs 5 failures; Gladys freezes the test list and writes the guidance cards.",
-      "Sadiq builds quality.py and tunes the cut-offs; Wendy builds the app skeleton with a fake predictor.",
+      "Sadiq builds quality.py and tunes the cut-offs; Wendy builds predict() with a fake mode and Joseph the app skeleton on top of it.",
       "Joseph writes config.json and the decide() skeleton, and hands in M3.",
       "Everyone opens their first code PR; Sadiq reviews them.",
     ],
@@ -723,7 +790,7 @@ export const MILESTONE_GUIDES: MilestoneGuide[] = [
     steps: [
       "Roland fine-tunes, calibrates, picks the threshold on validation data, exports TFLite and tags model-v1.0.",
       "Joseph builds the crop mask, decide() and the logger; Sadiq's decision tests pass.",
-      "Wendy finishes the result cards; Gladys writes report §2.",
+      "Wendy loads the TFLite model and chains the pipeline, with tests; Joseph finishes the result cards; Gladys writes report §2.",
       "Everyone reviews and merges a teammate's PR.",
     ],
     doneWhen: "model-v1.0 is tagged and every M3 task is ticked.",
@@ -731,7 +798,7 @@ export const MILESTONE_GUIDES: MilestoneGuide[] = [
   {
     goal: "Real photo in, correct card out: the app is live, tests pass, the test set is evaluated once, and M4 is in by 8 Jan.",
     steps: [
-      "Joseph and Wendy wire the real model into the app; Wendy deploys it and tests it on phones.",
+      "Joseph and Wendy wire the real pipeline into the app; Wendy deploys it, times it and tests it on phones.",
       "Roland and Sadiq run the final test evaluation once; Sadiq makes the metrics and plots.",
       "Gladys and Joseph check the guidance cards; Gladys and Sadiq take the field photos.",
       "Joseph writes and hands in M4.",

@@ -16,7 +16,7 @@ export default function How() {
           <h3><span>DIAGNOSE</span> A likely problem, with safe steps</h3>
           <p className="when">When the photo is clear and the calibrated confidence is at least the threshold (chosen by Roland on validation data, kept in <code>config.json</code>).</p>
           <div className="card"><b>What it shows:</b> the disease or pest, what it is in one or two lines, general next steps summarised from a cited source (e.g. MoFA, IITA, CABI, FAO), and <b>“confirm with your extension officer”</b>. Confidence is shown in words, not as a raw number.</div>
-          <p className="when">Built by: Roland (model), Joseph (rules), Gladys (guidance cards), Wendy (the card).</p>
+          <p className="when">Built by: Roland (model), Joseph (rules), Gladys (guidance cards), Wendy (the pipeline that runs it all), Joseph (the card on screen).</p>
         </div>
         <div className="act ret">
           <h3><span>RETAKE</span> The photo isn't usable</h3>

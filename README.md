@@ -12,10 +12,10 @@ The team builds ANANSE **from scratch** in the team repo [DCIT313-AI-ANANSE/anan
 
 | Member | Role (roadmap) | Builds |
 |---|---|---|
-| Joseph Amuasi | Team lead | Repo set-up, `config.json`, `decide()` with the crop mask, the case logger, integration, M3/M4, the report, submission |
+| Joseph Amuasi | Team lead & app UI | Repo set-up, `config.json`, `decide()` with the crop mask, the case logger, the Gradio app (`app.py`) and the three result cards, integration, M3/M4, the report, submission |
 | Roland Yeboah Tenkorang | ML & backend lead | Notebooks 02–04: baseline, fine-tuning, calibration, threshold, TFLite export, tag `model-v1.0` |
 | Gladys Anobea Antwi | Data & research lead | Notebook 01: CCMT download, duplicates, the 70/15/15 split; the datasheet, `guidance.json` with sources, related work, error analysis |
-| Wendy Afi Adeti | UI/UX & frontend | `app.py`, the result cards, deployment and phone testing, slides, the demo video |
+| Wendy Afi Adeti | Backend | `ananse/pipeline.py` (`predict()`: quality → model → decide() → log), the TFLite runtime, deployment, timing and phone testing, slides, the demo video |
 | Sadiq Moro Ayariga | Testing | `quality.py`, the test plan and tests, the final evaluation, the field check, reviewing every PR |
 
 **What the checklists ask for.** Each member's checklist follows the roadmap's tasks for their part, in build order, with a step-by-step guide for every task: build it on its own branch, open a PR, Sadiq reviews, a teammate merges. Rules: numbers in `config.json`, seed 42, the test set frozen before tuning and used once after the model freeze (27 Dec), no LLM, cited advice only, no personal data, and AI help logged. Every member has both **code** and **writing** tasks; the seed refuses a checklist without both.
