@@ -175,7 +175,7 @@ const GUIDES: Record<string, Guide> = {
   "Write config.json: cut-offs, threshold, class names and seed 42": g("`config.json` is on main with every number the code needs, and code reads it instead of hard-coding.", [
     BRANCH("config"),
     "Create `config.json` with: `seed` (42), `image_size` (224), `class_names` (the 12 classes, cassava ones first, in the order the model outputs them), `crop_of_class`, `blur_min`, `brightness_min`, `brightness_max`, `threshold`, `temperature`.",
-    "Put placeholder values for numbers not chosen yet (e.g. `threshold` 0.7, `temperature` 1.0) and note in the PR that Sadiq and Roland will replace them with tuned values.",
+    "Put placeholder values for numbers not chosen yet (e.g. `threshold` 0.7, `temperature` 1.0) and note in the PR that Sadiq and Wendy will replace them with tuned values.",
     "Write a tiny loader in `ananse/config.py`: `load_config(path=\"config.json\")` returns the dict.",
     NO_HARDCODE,
     PR_LINE,
@@ -254,7 +254,7 @@ const GUIDES: Record<string, Guide> = {
 
   "Write the M4 document: prototype, tests, comparison, open problems": g("`docs/M4_prototype_and_revision.md` shows the working prototype, the tests, the baseline-vs-improved comparison and the open problems.", [
     BRANCH("docs/m4"),
-    "Sections: what works now (screenshots from Wendy), the tests (from Sadiq: how many, what they check), the comparison (baseline vs fine-tuned + calibrated, same split, from Roland), what changed since M3, open problems.",
+    "Sections: what works now (screenshots from Wendy), the tests (from Sadiq: how many, what they check), the comparison (baseline vs fine-tuned + calibrated, same split, from Roland and Wendy), what changed since M3, open problems.",
     "Every number from a file in `results/`. Credit each part to the member who built it.",
     PR_LINE,
   ]),
@@ -344,6 +344,7 @@ const GUIDES: Record<string, Guide> = {
 
   "Temperature scaling and threshold sweep on the validation set (notebook 04)": g("`notebooks/04_threshold.ipynb` finds the temperature T and the threshold on validation data, and the chosen values are in `config.json`.", [
     BRANCH("calibration"),
+    "Start from Roland's fine-tuned model (notebook 03). Ask him in the Chat which saved model file is the final one.",
     "Get the model's logits on the validation set. Find the single number T that minimises the negative log-likelihood of `softmax(logits / T)` (try a grid, e.g. 0.5 to 3.0).",
     "With calibrated probabilities, sweep the threshold from 0.30 to 0.95: for each, compute coverage (share diagnosed) and precision on the diagnosed cases.",
     "Pick the lowest threshold where precision ≥ 0.90 (the pitch's target). Plot the precision–coverage curve and save it to `results/`.",
@@ -356,13 +357,14 @@ const GUIDES: Record<string, Guide> = {
     "Convert: `tf.lite.TFLiteConverter.from_keras_model(model)` and write the `.tflite` file (try default optimisation for a smaller file).",
     "Load it with `tf.lite.Interpreter`, run 100 validation images, and check the top class matches Keras on almost all of them.",
     "Time it on a laptop CPU (no GPU): average milliseconds per image. Target: under 2 s per image including the quality check.",
-    "Write `ananse/model.py`: load the interpreter once and return the 12 probabilities for an image (apply the temperature from `config.json`).",
+    "Loading the `.tflite` file inside the app is your next task (`ananse/runtime.py`): there, apply the temperature from `config.json` to the outputs.",
     "Save the match rate and timing in `results/`. Commit the `.tflite` file (it is small).",
+    "Send Roland the match rate, the file size and the CPU time: he reports them in §4.",
     PR_LINE,
   ]),
 
   "Freeze the model: tag model-v1.0 by 27 Dec": g("Tag `model-v1.0` exists on GitHub, pointing at the commit with the final model and config.json.", [
-    "Make sure the final `.tflite`, `config.json` (temperature, threshold) and notebooks 02–04 are merged into main.",
+    "Make sure the final `.tflite`, `config.json` (temperature, threshold) and notebooks 02–04 are merged into main. Notebook 04 and the `.tflite` are Wendy's: check with her first.",
     "Pull main, then: `git tag -a model-v1.0 -m \"Frozen model for the final evaluation\"` and `git push origin model-v1.0`.",
     "Post in the Chat: the model is frozen, no more training or tuning.",
     "Only now may the test set be used, once, with Sadiq.",
@@ -380,7 +382,7 @@ const GUIDES: Record<string, Guide> = {
     "the training-runs table (summarised) and why you chose the final settings;",
     "temperature scaling (the value of T) and how the threshold was chosen on validation data (the precision–coverage curve);",
     "the TFLite size and CPU time.",
-  ], "`results/training_runs.md`, `results/`, `config.json`"),
+  ], "`results/training_runs.md`, `results/`, `config.json`; T, the threshold and the TFLite numbers come from Wendy's notebook 04 and export"),
 
   "Practise explaining training, calibration and the threshold out loud": PRACTISE("training, calibration and the threshold", [
     "Explain transfer learning: why start from ImageNet weights, what was frozen and what was fine-tuned.",
@@ -573,12 +575,13 @@ const GUIDES: Record<string, Guide> = {
     PR_LINE,
   ]),
 
-  "Load the TFLite model once at start-up (ananse/runtime.py)": g("`ananse/runtime.py` loads Roland's `.tflite` file once and `run(image)` returns the 12 class probabilities, matching Keras on a few test photos.", [
+  "Load the TFLite model once at start-up (ananse/runtime.py)": g("`ananse/runtime.py` loads the `.tflite` file you exported once and `run(image)` returns the 12 class probabilities, matching Keras on a few test photos.", [
     BRANCH("model-runtime"),
     "Use the small runtime: `pip install tflite-runtime` (or `ai-edge-litert`); fall back to `tf.lite.Interpreter` locally if needed. Add it to `requirements.txt`.",
     "Load the model once (module level or a cached function), call `allocate_tensors()`, and keep the input and output details.",
     "Preprocess exactly like Roland's training: same size (224×224), same scaling. Ask Roland for his preprocessing function and reuse it rather than rewriting it.",
-    "Check: on 5 validation photos your probabilities match Roland's Keras output to about 3 decimal places.",
+    "Apply the temperature from `config.json` to the outputs before the softmax, as in notebook 04.",
+    "Check: on 5 validation photos your probabilities match the Keras model (with the same temperature) to about 3 decimal places.",
     NO_HARDCODE,
     OWN_COMMITS,
     PR_LINE,
@@ -788,7 +791,7 @@ export const MILESTONE_GUIDES: MilestoneGuide[] = [
   {
     goal: "The model is fine-tuned, calibrated and frozen (model-v1.0, 27 Dec), and the agent passes its tests.",
     steps: [
-      "Roland fine-tunes, calibrates, picks the threshold on validation data, exports TFLite and tags model-v1.0.",
+      "Roland fine-tunes; Wendy calibrates, picks the threshold on validation data and exports TFLite; Roland tags model-v1.0.",
       "Joseph builds the crop mask, decide() and the logger; Sadiq's decision tests pass.",
       "Wendy loads the TFLite model and chains the pipeline, with tests; Joseph finishes the result cards; Gladys writes report §2.",
       "Everyone reviews and merges a teammate's PR.",

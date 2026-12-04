@@ -14,9 +14,9 @@ export default function How() {
       <div className="acts">
         <div className="act diag">
           <h3><span>DIAGNOSE</span> A likely problem, with safe steps</h3>
-          <p className="when">When the photo is clear and the calibrated confidence is at least the threshold (chosen by Roland on validation data, kept in <code>config.json</code>).</p>
+          <p className="when">When the photo is clear and the calibrated confidence is at least the threshold (chosen by Wendy on validation data, kept in <code>config.json</code>).</p>
           <div className="card"><b>What it shows:</b> the disease or pest, what it is in one or two lines, general next steps summarised from a cited source (e.g. MoFA, IITA, CABI, FAO), and <b>“confirm with your extension officer”</b>. Confidence is shown in words, not as a raw number.</div>
-          <p className="when">Built by: Roland (model), Joseph (rules), Gladys (guidance cards), Wendy (the pipeline that runs it all), Joseph (the card on screen).</p>
+          <p className="when">Built by: Roland (model), Wendy (calibration, threshold and the pipeline that runs it all), Joseph (rules and the card on screen), Gladys (guidance cards).</p>
         </div>
         <div className="act ret">
           <h3><span>RETAKE</span> The photo isn't usable</h3>
@@ -28,7 +28,7 @@ export default function How() {
           <h3><span>REFER</span> Not sure, so ask a person</h3>
           <p className="when">When the photo is fine but the model isn't confident enough.</p>
           <div className="card"><b>What it shows:</b> “We are not sure. Please show this leaf to an extension officer.” It never shows a guess.</div>
-          <p className="when">Built by: Joseph (rules), Roland (calibration and threshold).</p>
+          <p className="when">Built by: Joseph (rules), Wendy (calibration and threshold).</p>
         </div>
       </div>
 

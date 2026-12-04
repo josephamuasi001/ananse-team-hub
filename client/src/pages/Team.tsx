@@ -62,7 +62,7 @@ export default function Team() {
           <div className="loop">
             <div><b>Photo + crop</b><small>The farmer picks cassava or maize and takes one leaf photo</small><em>Joseph · app.py → Wendy · pipeline.py</em></div>
             <div><b>Quality gate</b><small>Too blurry, dark or bright? → RETAKE</small><em>Sadiq · quality.py</em></div>
-            <div><b>Model</b><small>MobileNetV2 (TFLite), calibrated, masked to the chosen crop</small><em>Roland · notebooks 02–04</em></div>
+            <div><b>Model</b><small>MobileNetV2 (TFLite), calibrated, masked to the chosen crop</small><em>Roland · notebooks 02–03 · Wendy · 04 + TFLite</em></div>
             <div><b>Decision</b><small>Confident enough → DIAGNOSE, otherwise → REFER</small><em>Joseph · agent.py</em></div>
             <div><b>Card + log</b><small>Sourced guidance card, one log row, no personal data</small><em>Gladys · guidance.json</em></div>
           </div>

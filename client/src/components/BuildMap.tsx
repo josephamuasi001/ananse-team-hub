@@ -19,7 +19,7 @@ const STOPS: { key: string; icon: string; name: string; what: string; parts: [st
   { key: "data", icon: "🗂️", name: "Data & split", what: "CCMT raw images, licence, duplicates, the frozen 70/15/15 split, spot-check",
     parts: [["gladys", /CCMT|cassava and maize only|near-duplicates|70\/15\/15|two splits|Spot-check/], ["roland", /duplicates and the split/]] },
   { key: "model", icon: "🧠", name: "Model", what: "Baseline, fine-tuning, calibration, threshold, TFLite, model-v1.0",
-    parts: [["roland", /Baseline:|baseline's validation|baseline failures|Fine-tune|Temperature scaling|TFLite|Freeze the model/]] },
+    parts: [["roland", /Baseline:|baseline's validation|baseline failures|Fine-tune|Freeze the model/], ["wendy", /Temperature scaling|Export to TFLite/]] },
   { key: "quality", icon: "🔍", name: "Quality gate & tests", what: "Blur and brightness → RETAKE, and the pytest tests",
     parts: [["sadiq", /quality\.py|Tune the cut-offs|Unit tests for decide|Unit and integration|Review every PR/]] },
   { key: "decide", icon: "⚖️", name: "Decision & log", what: "config.json, the crop mask, DIAGNOSE / RETAKE / REFER, the case log",
