@@ -259,6 +259,8 @@ interface TileProps {
   name: string; initials: string; mic: boolean; hand: boolean; sharing: boolean; conn?: string; member?: string;
   big?: boolean; reaction?: { emoji: string; key: number }; onVideo: (id: string, v: HTMLVideoElement | null) => void; blocked?: boolean;
   level?: number; host?: boolean;
+  /** A label on the tile (spotlight / pinned) and one button (pin, unpin, turn off the spotlight). */
+  badge?: string; action?: { label: string; onClick: () => void };
 }
 
 function Tile(p: TileProps) {
@@ -282,6 +284,8 @@ function Tile(p: TileProps) {
       {p.sharing && !p.big ? <div className="mshare">Sharing screen</div> : null}
       {connecting ? <div className={"mconn" + (p.blocked ? " bad" : "")}>{p.blocked ? "Can't connect: a network is blocking the call" : p.conn === "failed" || p.conn === "disconnected" ? "Reconnecting…" : "Connecting…"}</div> : null}
       {p.reaction ? <div className="mreact" key={p.reaction.key}>{p.reaction.emoji}</div> : null}
+      {p.badge ? <div className="mspot">{p.badge}</div> : null}
+      {p.action ? <button type="button" className="mpin" onClick={p.action.onClick}>{p.action.label}</button> : null}
     </div>
   );
 }
@@ -294,6 +298,8 @@ function Room({ client, room, me, mini, onEnd }: { client: MeetingClient; room: 
   const [toasts, setToasts] = useState<{ id: number; text: string }[]>([]);
   const [reactions, setReactions] = useState<Record<string, { emoji: string; key: number }>>({});
   const [reactOpen, setReactOpen] = useState(false);
+  /** Someone you pinned to see big (only on your screen). The host's spotlight wins over it. */
+  const [pinned, setPinned] = useState("");
   const [recording, setRecording] = useState(false);
   const [recFile, setRecFile] = useState<{ url: string; name: string } | null>(null);
   const [, tick] = useState(0);
@@ -391,8 +397,15 @@ function Room({ client, room, me, mini, onEnd }: { client: MeetingClient; room: 
   useEffect(() => { client.setChatOpen(!mini && panel === "chat"); }, [client, panel, mini]);
 
   const self = { id: "self", stream: client.camView, self: true, showVideo: !!client.camView, mirror: true, name: user?.name ?? "You", initials: initialsOf(user?.name), member: user?.member, mic: s.mic, hand: s.hand, sharing: s.sharing };
-  const sharer = s.sharing ? null : peers.find(p => p.sharing) ?? null;
-  const galleryPeers = peers.filter(p => p !== sharer);
+  // Who is shown big: the host's spotlight (for everyone), else the person you pinned, else a shared screen.
+  const spotId = client.spotlight && (client.spotlight === client.selfId || client.peers.has(client.spotlight)) ? client.spotlight : "";
+  const pinId = !spotId && pinned && client.peers.has(pinned) ? pinned : "";
+  const focusId = spotId || pinId;
+  const focusSelf = focusId !== "" && focusId === client.selfId;
+  const focusPeer = focusId && !focusSelf ? client.peers.get(focusId) ?? null : null;
+  const sharer = focusId || s.sharing ? null : peers.find(p => p.sharing) ?? null;
+  const galleryPeers = peers.filter(p => p !== sharer && p !== focusPeer);
+  const focusAction = spotId ? (client.canMute ? { label: "Turn off spotlight", onClick: () => client.setSpotlight("") } : undefined) : { label: "Unpin", onClick: () => setPinned("") };
   const levels = useCallLevels(client);
   const mutedPeers = peers.filter(p => !p.mic);
   const mutablePeers = peers.filter(p => p.mic && client.canMutePeer(p.id));
@@ -402,14 +415,15 @@ function Room({ client, room, me, mini, onEnd }: { client: MeetingClient; room: 
   const lastSpeaker = useRef<string | null>(null);
   const loudest = peers.reduce<{ id: string; l: number } | null>((b, p) => { const l = levels[p.id] ?? 0; return l >= 2 && (!b || l > b.l) ? { id: p.id, l } : b; }, null);
   if (loudest) lastSpeaker.current = loudest.id;
-  const featured = sharer ?? peers.find(p => p.id === lastSpeaker.current) ?? peers.find(p => p.cam) ?? peers[0] ?? null;
+  const featured = focusPeer ?? sharer ?? peers.find(p => p.id === lastSpeaker.current) ?? peers.find(p => p.cam) ?? peers[0] ?? null;
   const noVideo = useCallback(() => {}, []);
 
   // What the recorder draws (kept fresh on every render).
   tilesRef.current = [
-    ...(s.sharing ? [{ video: videos.current.get("self-screen") ?? null, name: (user?.name ?? "You") + " (screen)", initials: self.initials, showVideo: true, mic: s.mic, hand: false, spotlight: true, mirror: false }] : []),
+    ...(focusPeer ? [{ video: videos.current.get(focusPeer.id) ?? null, name: focusPeer.name + (focusPeer.sharing ? " (screen)" : ""), initials: focusPeer.initials, showVideo: focusPeer.cam || focusPeer.sharing, mic: focusPeer.mic, hand: focusPeer.hand, spotlight: true, mirror: false }] : []),
+    ...(s.sharing && !focusId ? [{ video: videos.current.get("self-screen") ?? null, name: (user?.name ?? "You") + " (screen)", initials: self.initials, showVideo: true, mic: s.mic, hand: false, spotlight: true, mirror: false }] : []),
     ...(sharer ? [{ video: videos.current.get(sharer.id) ?? null, name: sharer.name + " (screen)", initials: sharer.initials, showVideo: true, mic: sharer.mic, hand: sharer.hand, spotlight: true, mirror: false }] : []),
-    { video: videos.current.get("self") ?? null, name: self.name, initials: self.initials, showVideo: self.showVideo, mic: s.mic, hand: s.hand, spotlight: false, mirror: true },
+    { video: videos.current.get("self") ?? null, name: self.name, initials: self.initials, showVideo: self.showVideo, mic: s.mic, hand: s.hand, spotlight: focusSelf, mirror: true },
     ...galleryPeers.map(p => ({ video: videos.current.get(p.id) ?? null, name: p.name, initials: p.initials, showVideo: p.cam || p.sharing, mic: p.mic, hand: p.hand, spotlight: false, mirror: false })),
   ];
 
@@ -417,13 +431,22 @@ function Room({ client, room, me, mini, onEnd }: { client: MeetingClient; room: 
     if (mini) {
       return (
         <div className="meet mini" role="alert">
-          <div className="mini-head"><b>Couldn't join the meeting</b></div>
+          <div className="mini-head"><b>{client.outdated ? "Refresh to join" : "Not in the meeting"}</b></div>
           <p className="mini-err">{client.error}</p>
-          <div className="mini-bar"><button type="button" className="btn sm" onClick={onEnd}>Close</button></div>
+          <div className="mini-bar">{client.outdated ? <button type="button" className="btn sm" onClick={() => location.reload()}>Refresh</button> : null}<button type="button" className="btn sm" onClick={onEnd}>Close</button></div>
         </div>
       );
     }
-    return <Shell><h1>Couldn't join the meeting</h1><p className="lede">{client.error}</p><p style={{ marginTop: 20 }}><button type="button" className="btn" onClick={() => { onEnd(); navigate("/meetings"); }}>Back to meetings</button></p></Shell>;
+    return (
+      <Shell>
+        <h1>{client.outdated ? "The hub was updated" : "You're not in the meeting"}</h1>
+        <p className="lede">{client.error}</p>
+        <p style={{ marginTop: 20, display: "flex", gap: 10, flexWrap: "wrap" }}>
+          {client.outdated ? <button type="button" className="btn" onClick={() => location.reload()}>Refresh and join</button> : null}
+          <button type="button" className={"btn" + (client.outdated ? " ghost" : "")} onClick={() => { onEnd(); navigate("/meetings"); }}>Back to meetings</button>
+        </p>
+      </Shell>
+    );
   }
 
   const recSecs = recorder.current ? Math.floor((Date.now() - recorder.current.startedAt) / 1000) : 0;
@@ -489,8 +512,16 @@ function Room({ client, room, me, mini, onEnd }: { client: MeetingClient; room: 
       ) : null}
       {/* Stays mounted (hidden) in the small window, so the recording keeps drawing everyone. */}
       <div className="meet-main" aria-hidden={mini || undefined} inert={mini || undefined}>
-        <div className={"stage" + (sharer || s.sharing ? " spot" : "")}>
-          {sharer ? (
+        <div className={"stage" + (focusId || sharer || s.sharing ? " spot" : "")}>
+          {focusPeer ? (
+            <div className="spotlight">
+              <Tile id={focusPeer.id} stream={focusPeer.stream} showVideo={focusPeer.cam || focusPeer.sharing} name={focusPeer.name + (focusPeer.sharing ? " (screen)" : "")} initials={focusPeer.initials} member={focusPeer.member} mic={focusPeer.mic} hand={focusPeer.hand} sharing={focusPeer.sharing} conn={focusPeer.conn} blocked={focusPeer.blocked} big reaction={reactions[focusPeer.id]} onVideo={onVideo} level={levels[focusPeer.id]} host={focusPeer.id === client.host} badge={spotId ? "⭐ Spotlight" : "📌 Pinned for you"} action={focusAction} />
+            </div>
+          ) : focusSelf ? (
+            <div className="spotlight">
+              <Tile {...self} big reaction={reactions.self} onVideo={onVideo} level={levels.self} host={client.isHost} badge="⭐ You're in the spotlight" action={focusAction} />
+            </div>
+          ) : sharer ? (
             <div className="spotlight">
               <Tile id={sharer.id} stream={sharer.stream} showVideo name={`${sharer.name} (screen)`} initials={sharer.initials} mic={sharer.mic} hand={sharer.hand} sharing conn={sharer.conn} blocked={sharer.blocked} big reaction={reactions[sharer.id]} onVideo={onVideo} level={levels[sharer.id]} />
             </div>
@@ -503,10 +534,11 @@ function Room({ client, room, me, mini, onEnd }: { client: MeetingClient; room: 
               <Tile id="self-screen" stream={client.screenView} self showVideo name="Your screen (what everyone sees)" initials={self.initials} mic={s.mic} hand={false} sharing big onVideo={onVideo} />
             </div>
           ) : null}
-          <div className={"gallery n" + Math.min(count, 9)}>
-            <Tile {...self} reaction={reactions.self} onVideo={onVideo} level={levels.self} host={client.isHost} />
+          <div className={"gallery n" + Math.min(galleryPeers.length + (focusSelf ? 0 : 1), 9)}>
+            {focusSelf ? null : <Tile {...self} reaction={reactions.self} onVideo={onVideo} level={levels.self} host={client.isHost} />}
             {galleryPeers.map(p => (
-              <Tile key={p.id} id={p.id} stream={p.stream} showVideo={p.cam || p.sharing} name={p.name} initials={p.initials} member={p.member} mic={p.mic} hand={p.hand} sharing={p.sharing} conn={p.conn} blocked={p.blocked} reaction={reactions[p.id]} onVideo={onVideo} level={levels[p.id]} host={p.id === client.host} />
+              <Tile key={p.id} id={p.id} stream={p.stream} showVideo={p.cam || p.sharing} name={p.name} initials={p.initials} member={p.member} mic={p.mic} hand={p.hand} sharing={p.sharing} conn={p.conn} blocked={p.blocked} reaction={reactions[p.id]} onVideo={onVideo} level={levels[p.id]} host={p.id === client.host}
+                action={spotId ? undefined : { label: "📌 Pin", onClick: () => setPinned(p.id) }} />
             ))}
           </div>
         </div>
@@ -520,26 +552,32 @@ function Room({ client, room, me, mini, onEnd }: { client: MeetingClient; room: 
                 {mutedPeers.length ? <button type="button" className="btn sm ghost" onClick={() => { client.askUnmute("all"); say("Asked everyone who's muted to unmute"); }}>🎙 Ask everyone to unmute</button> : null}
               </div>
             ) : null}
-            {panel === "people" ? <p className="note prole">{client.isHost ? "👑 You're the host: you can mute people and make others co-hosts, who can mute people too." : client.canMute ? "You're a co-host: you can mute people." : `👑 ${peers.find(p => p.id === client.host)?.name ?? "The host"} is the host. The host and co-hosts can mute people.`}</p> : null}
+            {panel === "people" && client.canMute && peers.some(p => p.hand) ? <div className="askall"><button type="button" className="btn sm ghost" onClick={() => { peers.filter(p => p.hand).forEach(p => client.lowerHand(p.id)); say("Lowered everyone's hand"); }}>✋ Lower all hands</button></div> : null}
+            {panel === "people" ? <p className="note prole">{client.isHost ? "👑 You're the host: you can mute people, spotlight them, turn off their video, remove them, and make others co-hosts who can do the same." : client.canMute ? "You're a co-host: you can mute people, spotlight them, turn off their video and remove them." : `👑 ${peers.find(p => p.id === client.host)?.name ?? "The host"} is the host. Tip: pin someone (📌 on their video) to see them big on your screen.`}</p> : null}
             {panel === "chat" ? <Chat client={client} /> : (
               <ul className="plist">
-                <li><Avatar slug={user?.member} fallback={self.initials} className="pav" /><span>You<RoleTag role={client.roleOf(client.selfId)} /></span><span className="picons">{s.hand ? "✋ " : ""}{s.mic ? "🎙" : "🔇"} {s.cam ? "📷" : ""}{s.sharing ? " 🖥" : ""}</span></li>
+                <li><Avatar slug={user?.member} fallback={self.initials} className="pav" /><span>You<RoleTag role={client.roleOf(client.selfId)} /></span><span className="picons">{s.hand ? "✋ " : ""}{s.mic ? "🎙" : "🔇"} {s.cam ? "📷" : ""}{s.sharing ? " 🖥" : ""}</span>{client.canMute ? <small className="proles"><button type="button" className="linkbtn" onClick={() => client.setSpotlight(spotId === client.selfId ? "" : client.selfId)}>{spotId === client.selfId ? "Turn off spotlight" : "⭐ Spotlight me"}</button></small> : null}</li>
                 {peers.map(p => {
                   const role = client.roleOf(p.id);
                   return (
                     <li key={p.id}><Avatar slug={p.member} fallback={p.initials} className="pav" /><span>{p.name}<RoleTag role={role} /><small className="pvia">{p.conn === "connected" ? (p.via === "relay" ? "connected via relay" : p.via === "direct" ? "connected directly" : "connected") : p.blocked ? "can't connect" : "connecting…"}</small>
-                      {client.isHost ? (
-                        <small className="proles">
-                          <button type="button" className="linkbtn" onClick={() => { client.setCohost(p.id, role !== "cohost"); }}>{role === "cohost" ? "Remove co-host" : "Make co-host"}</button>
-                          <button type="button" className="linkbtn" onClick={() => { if (confirm(`Make ${p.name} the host? You'll stay a co-host.`)) client.makeHost(p.id); }}>Make host</button>
-                        </small>
-                      ) : null}</span>
+                      </span>
                       <span className="picons">
                         {p.hand ? <button type="button" className="linkbtn" onClick={() => client.lowerHand(p.id)}>Lower ✋</button> : null}
                         {p.mic && client.canMutePeer(p.id) ? <button type="button" className="linkbtn" onClick={() => { client.mute(p.id); say(`Muted ${p.name}`); }}>Mute</button> : null}
                         {!p.mic ? <button type="button" className="linkbtn" onClick={() => { client.askUnmute(p.id); say(`Asked ${p.name} to unmute`); }}>Ask to unmute</button> : null}
                         {" "}{p.mic ? <Bars level={levels[p.id] ?? 0} /> : "🔇"} {p.cam ? "📷" : ""}{p.sharing ? " 🖥" : ""}
-                      </span></li>
+                      </span>
+                      <small className="proles">
+                        {spotId ? null : <button type="button" className="linkbtn" onClick={() => setPinned(pinId === p.id ? "" : p.id)}>{pinId === p.id ? "Unpin" : "📌 Pin for me"}</button>}
+                        {client.canMute ? <button type="button" className="linkbtn" onClick={() => client.setSpotlight(spotId === p.id ? "" : p.id)}>{spotId === p.id ? "Turn off spotlight" : "⭐ Spotlight for everyone"}</button> : null}
+                        {client.canMutePeer(p.id) && p.cam ? <button type="button" className="linkbtn" onClick={() => { client.stopVideo(p.id); say(`Turned off ${p.name}'s camera`); }}>Stop video</button> : null}
+                        {client.canMutePeer(p.id) && p.sharing ? <button type="button" className="linkbtn" onClick={() => { client.stopVideo(p.id, "share"); say(`Stopped ${p.name}'s screen share`); }}>Stop share</button> : null}
+                        {client.isHost ? <button type="button" className="linkbtn" onClick={() => client.setCohost(p.id, role !== "cohost")}>{role === "cohost" ? "Remove co-host" : "Make co-host"}</button> : null}
+                        {client.isHost ? <button type="button" className="linkbtn" onClick={() => { if (confirm(`Make ${p.name} the host? You'll stay a co-host.`)) client.makeHost(p.id); }}>Make host</button> : null}
+                        {client.canMutePeer(p.id) ? <button type="button" className="linkbtn danger" onClick={() => { if (confirm(`Remove ${p.name} from the meeting? They can't rejoin for 10 minutes.`)) client.remove(p.id); }}>Remove</button> : null}
+                      </small>
+                    </li>
                   );
                 })}
               </ul>

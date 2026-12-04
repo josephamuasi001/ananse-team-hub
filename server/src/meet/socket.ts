@@ -18,6 +18,14 @@ import { Member, User } from "../models";
 import { getIceServers } from "./ice";
 
 export const MAX_PEOPLE = 12;
+/**
+ * The meeting protocol the browser must speak. Bump it when the client has to understand new
+ * server messages (e.g. "force-mute"): an older page that was left open is asked to refresh,
+ * because it would silently ignore them (a "muted" person who can still be heard).
+ */
+export const PROTOCOL = 3;
+/** How long someone removed from a meeting has to wait before joining it again. */
+const REMOVED_MS = 10 * 60_000;
 const ROOM_ID = /^[a-z0-9-]{1,40}$/;
 const REACTIONS = ["👍", "👏", "😂", "❤️", "🎉", "😮"];
 
@@ -26,11 +34,20 @@ export interface Participant extends MediaState { id: string; name: string; memb
 export interface ChatMessage { id: string; from: string; name: string; member: string; text: string; at: number }
 interface Room { people: Map<string, Participant>; chat: ChatMessage[]; recorders: Set<string>; host: string; cohosts: Set<string>;
   /** The team member who owns the host role: they get it back if they drop out and rejoin (e.g. after a reconnect). */
-  owner: string }
+  owner: string;
+  /** Whose video everyone sees big (set by the host or a co-host), or "". */
+  spotlight: string;
+  /** People removed by the host: their account (or guest name) → when they may join again. */
+  removed: Map<string, number> }
 
 /** Who runs the room: the host and the co-hosts they picked. Both can mute others; only the host can pick co-hosts. */
-export const rolesOf = (r: Room) => ({ host: r.host, cohosts: [...r.cohosts] });
+export const rolesOf = (r: Room) => ({ host: r.host, cohosts: [...r.cohosts], spotlight: r.spotlight });
 export const canMute = (r: Room, id: string) => r.host === id || r.cohosts.has(id);
+
+/** Can `by` act on `target` (mute, stop video, remove)? Host or co-host, never yourself, and co-hosts can't act on the host. */
+export const canActOn = (r: Room, by: string, target: string) => canMute(r, by) && by !== target && r.people.has(target) && (target !== r.host || r.host === by);
+/** The key a removal is remembered by: the account, or the guest's name. */
+export const personKey = (u: { member: string; name: string }) => u.member || "guest:" + u.name.toLowerCase();
 
 /**
  * The next host when the host leaves: the longest-present co-host, else the longest-present
@@ -112,6 +129,7 @@ export function attachMeetings(server: HttpServer) {
       socket.to(roomId).emit("peer-left", { id: socket.id });
       if (r.recorders.delete(socket.id)) io.to(roomId).emit("recording", { recorders: recordersPayload(r) });
       const wasCohost = r.cohosts.delete(socket.id);
+      if (r.spotlight === socket.id) { r.spotlight = ""; io.to(roomId).emit("spotlight", { id: "" }); }
       if (r.people.size === 0) rooms.delete(roomId);
       else if (r.host === socket.id) {
         r.host = nextHost(r);
@@ -126,9 +144,12 @@ export function attachMeetings(server: HttpServer) {
       const p = (payload && typeof payload === "object" ? payload : {}) as Record<string, unknown>;
       const id = String(p.room || "");
       if (!ROOM_ID.test(id)) return done({ error: "That meeting link isn't valid." });
+      if (!(Number(p.v) >= PROTOCOL)) return done({ error: "The hub was updated while this page was open. Refresh the page (press F5, or pull down on a phone) to join.", outdated: true });
       leave();
-      const r: Room = rooms.get(id) ?? { people: new Map(), chat: [], recorders: new Set<string>(), host: "", cohosts: new Set<string>(), owner: "" };
+      const r: Room = rooms.get(id) ?? { people: new Map(), chat: [], recorders: new Set<string>(), host: "", cohosts: new Set<string>(), owner: "", spotlight: "", removed: new Map() };
       if (r.people.size >= MAX_PEOPLE) return done({ error: `This meeting is full (${MAX_PEOPLE} people).` });
+      const until = r.removed.get(personKey(socket.data.user));
+      if (until && until > Date.now()) return done({ error: `The host removed you from this meeting. You can join again in ${Math.ceil((until - Date.now()) / 60_000)} min.` });
       rooms.set(id, r);
       roomId = id;
       const u = socket.data.user as { name: string; member: string; initials: string };
@@ -206,12 +227,45 @@ export function attachMeetings(server: HttpServer) {
       const targets = to === "all" ? [...r.people.values()].filter(x => x.id !== socket.id)
         : typeof to === "string" && to !== socket.id && r.people.has(to) ? [r.people.get(to)!] : [];
       for (const t of targets) {
-        if (t.id === r.host && r.host !== socket.id) continue;
-        if (!t.mic) continue;
+        if (!canActOn(r, socket.id, t.id) || !t.mic) continue;
         t.mic = false;
         io.to(t.id).emit("force-mute", { by: p.name });
         io.to(roomId).emit("peer-state", { id: t.id, state: media(t) });
       }
+    });
+
+    // The host or a co-host can turn off someone's camera or stop their screen share (only off, never on).
+    socket.on("stop-video", (payload: unknown) => {
+      const p = me(), r = room();
+      const { to, what } = (payload ?? {}) as { to?: unknown; what?: unknown };
+      if (!p || !r || !roomId || typeof to !== "string" || !canActOn(r, socket.id, to)) return;
+      const t = r.people.get(to)!;
+      const kind = what === "share" ? "share" : "cam";
+      if (kind === "share" ? !t.sharing : !t.cam) return;
+      if (kind === "share") t.sharing = false; else t.cam = false;
+      io.to(to).emit("force-off", { what: kind, by: p.name });
+      io.to(roomId).emit("peer-state", { id: to, state: media(t) });
+    });
+
+    // Spotlight: the host or a co-host picks whose video everyone sees big ("" to clear).
+    socket.on("spotlight", (payload: unknown) => {
+      const p = me(), r = room();
+      const id = (payload as { id?: unknown })?.id;
+      if (!p || !r || !roomId || !canMute(r, socket.id) || typeof id !== "string" || (id && !r.people.has(id))) return;
+      r.spotlight = id;
+      io.to(roomId).emit("spotlight", { id, by: p.name });
+    });
+
+    // Remove someone from the meeting; they can't come back for a while.
+    socket.on("remove", (payload: unknown) => {
+      const p = me(), r = room();
+      const to = (payload as { to?: unknown })?.to;
+      if (!p || !r || !roomId || typeof to !== "string" || !canActOn(r, socket.id, to)) return;
+      const t = r.people.get(to)!;
+      r.removed.set(personKey(t), Date.now() + REMOVED_MS);
+      io.to(to).emit("removed", { by: p.name });
+      io.to(roomId).except(to).emit("toast", { text: `${p.name} removed ${t.name} from the meeting` });
+      io.in(to).disconnectSockets(true);
     });
 
     // The host picks co-hosts, or hands the host role to someone else.

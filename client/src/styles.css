@@ -960,5 +960,14 @@ nav.views a.chatlink{position:relative}
 .ptag.cohost{background:#1d3a2a;color:#7fe0ab}
 .prole{margin:8px 16px 4px;color:#6b5f56;font-size:13px}
 .askall{display:flex;gap:8px;flex-wrap:wrap}
-.proles{display:flex;gap:12px;margin-top:2px}
+.proles{display:flex;gap:4px 12px;margin:0 0 2px 42px;flex:1 0 calc(100% - 42px)}
 .proles .linkbtn{font-size:12px}
+.proles{flex-wrap:wrap;row-gap:2px}
+.proles .linkbtn.danger{color:#c0392b}
+/* Spotlight and pin */
+.mspot{position:absolute;left:50%;transform:translateX(-50%);top:8px;white-space:nowrap;background:#f5c23a;color:#2b1f05;border-radius:8px;padding:2px 9px;font:800 12px "Nunito Sans"}
+.mpin{position:absolute;right:8px;bottom:8px;border:0;border-radius:8px;padding:4px 10px;background:#000a;color:#fff;font:700 12px "Nunito Sans";cursor:pointer;opacity:0;transition:opacity .15s}
+.mtile:hover .mpin,.mpin:focus-visible,.mtile.mbig .mpin{opacity:1}
+@media (hover:none){.mpin{opacity:1}}
+.plist li{flex-wrap:wrap;row-gap:4px}
+.plist li>span:not(.picons){min-width:0}

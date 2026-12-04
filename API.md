@@ -37,6 +37,7 @@ Base path: `/api`. Every request and response body is JSON.
 | DELETE | `/api/members/:slug/avatar` | none | `204` (back to initials) | Yes, **own profile only** |
 | GET | `/api/tasks` (optional `?member=slug`) | none | `200 Task[]`, each with `code` (e.g. `JA-7KQ`), `kind` (`code`, `auto` or `other`), `source` (`github` or `manual`) and, when GitHub ticked it, `evidence { repo, number, url, title, at }` | No |
 | PATCH | `/api/tasks/:key` | `{ done: boolean }` | `200 Task` | Yes, **the task's owner only** (403 for anyone else) |
+| GET | `/api/version` | none | `200 { build }`: the live web app's script name; open pages compare it with their own and reload when it changed | No |
 | GET | `/api/videos` (optional `?member=slug`) | none | `200 Video[]` | No |
 | PUT | `/api/videos/:key/source` | `{ url }`: a YouTube video link, for a topic search | `200 Video` (progress starts again if the video changes) | Yes, **owner only** |
 | POST | `/api/videos/:key/progress` | `{ segments: [[from, to], …], position, duration }` (seconds) | `200 Video` | Yes, **owner only** |
@@ -118,11 +119,14 @@ Video meetings use Socket.IO at `/socket.io` on the same server. Audio and video
 
 | Direction | Event | Payload | What it does |
 |---|---|---|---|
-| client → server | `join` | `{ room, state: { mic, cam } }`, with an ack callback | Joins a room (max 12 people). The ack returns `{ self, peers, chat, recorders, host, cohosts, iceServers }` or `{ error }`. Whoever opens an empty room becomes its host |
+| client → server | `join` | `{ room, state: { mic, cam }, v }`, with an ack callback | Joins a room (max 12 people). `v` is the meeting protocol version (now 3); an older page gets `{ error, outdated: true }` and must refresh. The ack returns `{ self, peers, chat, recorders, host, cohosts, spotlight, iceServers }` or `{ error }`. Whoever opens an empty room becomes its host. Someone the host removed is refused for 10 minutes |
 | client → server | `signal` | `{ to, data: { sdp } or { candidate } }` | Relays a WebRTC offer, answer or ICE candidate to one person |
 | client → server | `state` | `{ mic, cam, hand, sharing }` | Updates your mic, camera, hand and screen-share state |
 | client → server | `lower-hand` | `{ id }` | Lowers someone's raised hand |
 | client → server | `mute` | `{ to: id or "all" }` | **Host or co-host only.** Mutes one person, or everyone else. Co-hosts can't mute the host. Nobody can unmute someone else |
+| client → server | `stop-video` | `{ to, what: "cam" or "share" }` | **Host or co-host only.** Turns off someone's camera or stops their screen share (never turns them on) |
+| client → server | `spotlight` | `{ id }` (`""` to clear) | **Host or co-host only.** Shows one person big for everyone |
+| client → server | `remove` | `{ to }` | **Host or co-host only.** Removes someone from the meeting; they can't rejoin for 10 minutes |
 | client → server | `set-cohost` | `{ id, on }` | **Host only.** Makes someone a co-host (they can mute people too), or removes it |
 | client → server | `make-host` | `{ id }` | **Host only.** Hands the host role to someone; the old host stays a co-host |
 | client → server | `chat` | `{ text }` (up to 1000 characters) | Sends a chat message to the room (the last 200 are kept while the room is open) |
@@ -132,6 +136,10 @@ Video meetings use Socket.IO at `/socket.io` on the same server. Audio and video
 | server → client | `peer-joined` / `peer-left` | participant / `{ id }` | Someone joined or left |
 | server → client | `peer-state` | `{ id, state, loweredBy? }` | Someone's mic, camera, hand or sharing state changed |
 | server → client | `force-mute` | `{ by }` | The host or a co-host muted you; your browser turns your mic off |
+| server → client | `force-off` | `{ what, by }` | The host or a co-host turned off your camera (`cam`) or stopped your screen share (`share`) |
+| server → client | `spotlight` | `{ id, by? }` | Who is in the spotlight now (`""` for nobody) |
+| server → client | `removed` | `{ by }` | You were removed from the meeting; the server then disconnects you |
+| server → client | `toast` | `{ text }` | A short notice for everyone (e.g. who was removed) |
 | server → client | `roles` | `{ host, cohosts, change? }` | The host or co-hosts changed. If the host leaves, the longest-present co-host (else team member, else guest) takes over; the team member who opened the room gets it back on rejoining |
 | server → client | `signal`, `chat`, `reaction`, `recording` | as above, with `from` | Relayed to the room |
 

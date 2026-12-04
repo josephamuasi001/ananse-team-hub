@@ -34,6 +34,8 @@ export function mediaError(e: unknown, what: "Microphone" | "Camera") {
 }
 
 type Status = "connecting" | "joined" | "reconnecting" | "error" | "left";
+/** The meeting protocol this page speaks; the server turns away older pages (see PROTOCOL in server/src/meet/socket.ts). */
+const PROTOCOL = 3;
 interface Conn { pc: RTCPeerConnection; initiator: boolean; pending: RTCIceCandidateInit[]; chain: Promise<void>; restarts: number; dropTimer?: ReturnType<typeof setTimeout>; attemptAt: number }
 type Signal = { sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit; restart?: boolean };
 
@@ -70,6 +72,8 @@ export async function getLocalMedia(wantMic: boolean, wantCam: boolean) {
 export class MeetingClient {
   status: Status = "connecting";
   error = "";
+  /** The server turned this page away because it's an old version: refreshing fixes it. */
+  outdated = false;
   selfId = "";
   peers = new Map<string, Peer>();
   chat: ChatMessage[] = [];
@@ -79,6 +83,8 @@ export class MeetingClient {
   /** The host (whoever opened the room, or whom it was handed to) and the co-hosts they picked: both can mute others. */
   host = "";
   cohosts = new Set<string>();
+  /** Whose video the host put in the spotlight for everyone ("" for nobody). */
+  spotlight = "";
   state: MediaState;
   mic: MediaStreamTrack | null;
   cam: MediaStreamTrack | null;
@@ -196,9 +202,28 @@ export class MeetingClient {
       if (was) this.toast(`🔇 ${by} muted you. Unmute when you want to speak.`);
       this.sendState();
     });
-    s.on("roles", ({ host, cohosts, change }: { host: string; cohosts: string[]; change?: { type: "host" | "cohost" | "uncohost"; id: string; by: string | null } }) => {
+    // The host or a co-host turned off your camera or stopped your screen share.
+    s.on("force-off", ({ what, by }: { what: "cam" | "share"; by: string }) => {
+      if (what === "share" && this.screen) { this.stopShare(); this.toast(`${by} stopped your screen share`); }
+      else if (what === "cam" && this.state.cam) { void this.toggleCam(); this.toast(`📷 ${by} turned off your camera`); }
+      else this.sendState(); // tell everyone the real state again
+    });
+    s.on("spotlight", ({ id, by }: { id: string; by?: string }) => {
+      this.spotlight = id;
+      if (by) this.toast(id ? `⭐ ${by} put ${id === this.selfId ? "you" : this.nameOf(id)} in the spotlight for everyone` : `${by} turned off the spotlight`);
+      this.changed();
+    });
+    s.on("toast", ({ text }: { text: string }) => this.toast(text));
+    s.on("removed", ({ by }: { by: string }) => {
+      this.leave();
+      this.status = "error";
+      this.error = `${by} removed you from the meeting.`;
+      this.changed();
+    });
+    s.on("roles", ({ host, cohosts, spotlight, change }: { host: string; cohosts: string[]; spotlight?: string; change?: { type: "host" | "cohost" | "uncohost"; id: string; by: string | null } }) => {
       this.host = host;
       this.cohosts = new Set(cohosts);
+      if (typeof spotlight === "string") this.spotlight = spotlight;
       if (change) {
         const me = change.id === this.selfId;
         const who = this.nameOf(change.id);
@@ -217,8 +242,8 @@ export class MeetingClient {
 
   private join() {
     this.resetConnections();
-    this.socket.emit("join", { room: this.room, state: this.state }, (res: { error?: string; self?: PeerInfo; peers?: PeerInfo[]; chat?: ChatMessage[]; recorders?: string[]; host?: string; cohosts?: string[]; iceServers?: RTCIceServer[] }) => {
-      if (res.error || !res.self) { this.status = "error"; this.error = res.error || "Couldn't join the meeting."; this.changed(); return; }
+    this.socket.emit("join", { room: this.room, state: this.state, v: PROTOCOL }, (res: { error?: string; outdated?: boolean; self?: PeerInfo; peers?: PeerInfo[]; chat?: ChatMessage[]; recorders?: string[]; host?: string; cohosts?: string[]; spotlight?: string; iceServers?: RTCIceServer[] }) => {
+      if (res.error || !res.self) { this.leave(); this.status = "error"; this.outdated = !!res.outdated; this.error = res.error || "Couldn't join the meeting."; this.changed(); return; }
       this.selfId = res.self.id;
       this.iceServers = res.iceServers ?? [];
       this.hasRelay = this.iceServers.some(s => !!s.username);
@@ -226,6 +251,7 @@ export class MeetingClient {
       this.recorders = res.recorders ?? [];
       this.host = res.host ?? "";
       this.cohosts = new Set(res.cohosts ?? []);
+      this.spotlight = res.spotlight ?? "";
       this.peers.clear();
       for (const p of res.peers ?? []) this.peers.set(p.id, { ...p, stream: new MediaStream(), conn: "new" });
       this.status = "joined";
@@ -465,6 +491,12 @@ export class MeetingClient {
   askUnmute(to: string | "all") { this.socket.emit("ask-unmute", { to }); }
   /** Host and co-hosts: mute one person (by id) or everyone else. */
   mute(to: string | "all") { this.socket.emit("mute", { to }); }
+  /** Host and co-hosts: turn off someone's camera, or stop their screen share. */
+  stopVideo(to: string, what: "cam" | "share" = "cam") { this.socket.emit("stop-video", { to, what }); }
+  /** Host and co-hosts: show one person big for everyone ("" to turn it off). */
+  setSpotlight(id: string) { this.socket.emit("spotlight", { id }); }
+  /** Host and co-hosts: remove someone from the meeting (they can't rejoin for 10 minutes). */
+  remove(to: string) { this.socket.emit("remove", { to }); }
   /** Host only: make someone a co-host (they can mute people too), or take it away. */
   setCohost(id: string, on: boolean) { this.socket.emit("set-cohost", { id, on }); }
   /** Host only: hand the host role to someone else (you stay a co-host). */

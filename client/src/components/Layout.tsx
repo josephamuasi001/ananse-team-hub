@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router";
 import { useCall } from "../lib/call";
 import { useHub } from "../lib/hub";
+import { useAppUpdate } from "../lib/update";
 import { CallDock } from "../pages/Meet";
 import { first } from "../lib/logic";
 import { EventBanner, NotifyBell, useReminders, useUnread } from "./Notify";
@@ -13,6 +14,7 @@ export default function Layout() {
   const navigate = useNavigate();
   const { user, logout, members, chat } = useHub();
   const { call, end: endCall } = useCall();
+  useAppUpdate(pathname, !!call);
   const unreadChat = useUnread("chat", chat, user?.member);
   useReminders();
 

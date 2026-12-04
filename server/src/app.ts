@@ -42,6 +42,12 @@ export function createApp() {
   api.use("/messages", messages);
   api.use("/guides", guides);
   api.use("/github", github);
+  // Which build of the web app is live, so open pages can tell they're out of date and reload.
+  api.get("/version", (_req, res) => {
+    let build = "";
+    try { build = /assets\/index-[\w-]+\.js/.exec(fs.readFileSync(path.resolve(__dirname, "../../client/dist/index.html"), "utf8"))?.[0] ?? ""; } catch { /* no built client (dev) */ }
+    res.json({ build });
+  });
   api.get("/meet/rooms", (_req, res) => { res.json(roomsSummary()); });
   api.get("/meet/ice-status", async (_req, res) => { res.json(await relayStatus()); });
   api.use(notFound);
