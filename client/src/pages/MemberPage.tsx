@@ -51,7 +51,7 @@ export default function MemberPage() {
       <div className="cols">
         <div style={{ display: "grid", gap: 20, alignContent: "start" }}>
           <div className="box"><h3>{whose} part of ANANSE</h3><p style={{ margin: "0 0 8px" }}><b>{m.feature}</b></p>
-            <p className="note" style={{ margin: "0 0 6px" }}><b>Code and writing:</b> {isMe ? "you check and improve this part in the code, and write it up in your own words" : `${first(m)} checks and improves this part in the code, and writes it up in their own words`} for the report and the viva.</p>
+            <p className="note" style={{ margin: "0 0 6px" }}><b>Code and writing:</b> {isMe ? "you build this part in the code, and write it up in your own words" : `${first(m)} builds this part in the code, and writes it up in their own words`} for the report and the viva.</p>
             <StackSplit slug={m.slug} />
             {m.models.length ? <p className="note" style={{ margin: "0 0 10px" }}>Files {isMe ? "you own" : "owned"}: {m.models.map((x, i) => <span key={x}>{i ? " " : ""}<code>{x}</code></span>)}</p> : null}
             <ul className="plain">{m.tasks.map(t => <li key={t}>{t}</li>)}</ul>

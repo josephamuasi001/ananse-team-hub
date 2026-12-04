@@ -1,14 +1,15 @@
 /**
- * Step-by-step guides for every checklist task and milestone (ANANSE).
+ * Step-by-step guides for every checklist task and milestone (ANANSE, built from scratch).
  * Text inside `backticks` is shown as code in the hub.
  *
- * Ground rules repeated in the guides:
- *  - model-v1.0 is frozen and the test set has been used once: nobody retrains, re-tunes or
- *    copies new notebook outputs over the files in models/ or data/splits.csv;
- *  - numbers live in config.json, never in code; seed 42;
- *  - no invented advice, no pesticide names or doses, no personal data;
- *  - make your own commits, and log any AI help in ai_use_log.md (the handbook penalises
- *    undisclosed AI use and fabricated contributions).
+ * Ground rules repeated in the guides (from the roadmap and the handbook):
+ *  - everyone builds their own part in the team repo DCIT313-AI-ANANSE/ananse, with their own commits;
+ *  - one branch per task, a pull request for every change, Sadiq reviews every PR, never merge your own;
+ *  - numbers live in config.json, never in code; seed 42 everywhere;
+ *  - the test set is frozen before final tuning and used once, after the model freeze (27 Dec);
+ *  - no LLM in the agent, no invented advice, no pesticide names or doses, no personal data;
+ *  - AI help is allowed but logged in ai_use_log.md (the handbook penalises undisclosed AI use and
+ *    fabricated contributions).
  */
 export interface Guide {
   steps: string[];
@@ -18,28 +19,45 @@ export interface Guide {
 
 const g = (doneWhen: string, steps: string[], tip?: string): Guide => ({ steps, doneWhen, ...(tip ? { tip } : {}) });
 
-const REPO = "https://github.com/josephamuasi001/Ananse-----";
-const LIVE = "https://ananse.onrender.com/";
+const REPO = "https://github.com/DCIT313-AI-ANANSE/ananse";
 
 /* ---------------------------------------------------------------- shared pieces */
 
 /** Team rule: commits must be your own, and AI help is disclosed. */
-const OWN_COMMITS = "**Make every commit yourself**, from your own GitHub account: type and run `git commit` and `git push` yourself. If an AI tool helped you (explaining code, checking wording), that's allowed, but write it down in `ai_use_log.md`. Never let an AI tool commit, push, open or merge PRs for you, and never submit text you can't explain.";
+const OWN_COMMITS = "**Make every commit yourself**, from your own GitHub account: type and run `git commit` and `git push` yourself. If an AI tool helped you (explaining an error, checking wording), that's allowed, but write it down in `ai_use_log.md`. Never paste in code or text you can't explain, and never let a tool commit, push or merge for you.";
 
-const FROZEN = "**Never** change `models/`, `data/splits.csv`, `models/threshold.json` or the numbers in `config.json`. The model is frozen (tag `model-v1.0`) and the test set has been used once. Changing them now would break the evaluation.";
+const BRANCH = (name: string) => `Start from the latest main: \`git checkout main\`, \`git pull\`, then \`git checkout -b ${name}\`.`;
 
-const OWN_WORDS = (sections: string, files: string): Guide => g(
-  `${sections} reads in your own words, every number matches a file in \`results/\`, and the change is in a merged PR.`,
+const PR_LINE = "Push your branch, open a pull request into `main`, and put `Done: <task code>` in the description (click the task's code on the hub to copy it). Ask Sadiq to review; a teammate merges. **Never merge your own PR.**";
+
+const NO_HARDCODE = "No magic numbers in code: every cut-off, threshold and class name is read from `config.json`. Use seed 42 wherever there is randomness.";
+
+const TEST_ONCE = "The test set (`split == \"test\"` in `data/splits.csv`) is **never** used for training, tuning or choosing the threshold. It is evaluated once, after the model is frozen.";
+
+/** A report section: written by its owner, in their own words, with every number from a file. */
+const SECTION = (sec: string, what: string[], sources: string): Guide => g(
+  `${sec} is in \`docs/report.md\` in your own words, every number matches a file in \`results/\`, and the change is in a merged PR.`,
   [
-    "Create a branch: `git checkout main`, `git pull`, then `git checkout -b docs/report-<your-name>`.",
-    `Open \`docs/01_Final_Report.md\` and read ${sections} slowly. Open the files it relies on side by side: ${files}.`,
-    "Rewrite the section in your own words. Keep it short and plain. Don't add claims you can't point to in a file.",
-    "Check **every number** against its source file in `results/` or `results/tables/`. If something doesn't match, don't “fix” the number: tell Joseph in the team chat.",
-    "Keep the citations as they are (Author, year) and don't add a source you haven't opened yourself.",
+    BRANCH("docs/report-<section>-<your-name>"),
+    `Open \`docs/report.md\` (Joseph creates it with the 8 headings). Under ${sec}, cover:`,
+    ...what.map(w => `• ${w}`),
+    `Take every number from its file (${sources}); never type a number from memory. If a number is missing, ask its owner in the Chat.`,
+    "Cite sources as (Author, year) and add them to the reference list. Only cite what you have actually opened.",
     OWN_COMMITS,
-    "Commit (`git commit -m \"Rewrite report §… in my own words\"`) and push. Put it in your writing PR, with `Done: <task code>` in the description.",
+    PR_LINE,
   ],
-  "You will be asked about this section in the viva. If you can't explain a sentence, change it until you can.",
+  "You will be asked about this section at the viva. If you can't explain a sentence, rewrite it until you can.",
+);
+
+/** Practise explaining your part out loud. */
+const PRACTISE = (what: string, points: string[]): Guide => g(
+  `You can explain ${what} in about 2 minutes without notes, and answer “why?” about each step.`,
+  [
+    ...points,
+    "Say it out loud to a teammate or record yourself on your phone. Time it: about 2 minutes.",
+    "Ask the teammate to ask “why?” three times. Any answer you can't give, look up in the repo and practise again.",
+  ],
+  "The viva examines each member alone. The examiner may open your file and point at a line.",
 );
 
 /* ---------------------------------------------------------------- everyone */
@@ -49,371 +67,625 @@ const GUIDES: Record<string, Guide> = {
     "In a terminal run `git config --global user.email` to see which email your commits use.",
     "On GitHub go to **Settings → Emails** and check that exact email is listed and verified. If it isn't, add it and click the link in the verification email.",
     "Or make Git use your GitHub email: `git config --global user.email \"you@example.com\"` and `git config --global user.name \"Your Name\"`.",
-    "Make your first small real commit on a branch, get it merged, and open it on GitHub: your photo and username should appear next to it.",
+    "After your first PR is merged, open it on GitHub: your photo and username should appear next to each commit.",
   ], "Commits made before the email is linked aren't credited to you, so do this first."),
 
-  "Clone the repo, run the tests and open the app on your laptop": g("`pytest` shows every test passing and the app opens at http://127.0.0.1:7860 on your laptop.", [
-    `Accept Joseph's invitation to the repo, then clone it: \`git clone ${REPO}.git ananse\` and \`cd ananse\`.`,
-    "Make an environment and install: `python -m venv .venv`, then `.venv\\Scripts\\Activate.ps1` (macOS/Linux: `source .venv/bin/activate`), then `pip install -r requirements.txt`.",
+  "Accept the repo invite, clone it and set up Python and Kaggle": g("You can pull and push the team repo, `python --version` shows 3.11, and you can open the team's Kaggle dataset.", [
+    "Accept the invitation email from GitHub (or open https://github.com/DCIT313-AI-ANANSE/ananse/invitations).",
+    `Clone it: \`git clone ${REPO}.git\` and \`cd ananse\`.`,
+    "Install Python 3.11 (python.org). Make an environment: `py -3.11 -m venv .venv`, then `.venv\\Scripts\\Activate.ps1` (macOS/Linux: `source .venv/bin/activate`).",
     "If PowerShell blocks `Activate.ps1`, run once: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.",
-    "Run the tests: `pytest`. Every test should pass. Note how many there are.",
-    "Run the app. On Windows the real model needs Python 3.11 with TensorFlow (README **Part A**): `py -3.11 -m venv .venv311`, then `.venv311\\Scripts\\python.exe -m pip install -r requirements.txt tensorflow-cpu`, then `.venv311\\Scripts\\python.exe app.py`.",
-    "Open http://127.0.0.1:7860, pick a crop, upload a leaf photo and see which card comes back.",
-    `Also open the live app: ${LIVE} (it sleeps when idle, so the first visit can take about a minute).`,
-  ], "Stuck on an error? Post the exact message in the hub's Chat. Don't change config.json to make it run (e.g. fake_model): that's only for demo mode."),
+    "Once Joseph has pushed `requirements.txt`: `pip install -r requirements.txt`.",
+    "Make a free Kaggle account, verify your phone number (needed for the GPU), and ask Joseph to add you to the team's Kaggle dataset.",
+    "Post “set up done” in the hub's Chat with the output of `python --version`.",
+  ], "Stuck on an error? Paste the exact message in the Chat. Most set-up problems are a wrong Python version or an environment that isn't activated."),
 
-  "Open your code PR": g("Your PR with code changes is open, describes what it does and how to test it, and a teammate has been asked to review it. The hub ticks this itself.", [
-    "Start from the latest main: `git checkout main`, `git pull`, then `git checkout -b code/<task>-<your-name>` (e.g. `code/blur-edge-test-sadiq`).",
+  "Open your first code PR": g("Your first PR with code is open, says what it does and how to check it, and Sadiq has been asked to review it. The hub ticks this itself.", [
+    BRANCH("<your-branch>") + " Use the branch name the roadmap gives your task (see “Branches” on your page).",
     OWN_COMMITS,
-    "Commit in small, real steps with clear messages, e.g. `git commit -m \"Add test for a photo exactly at blur_min\"`.",
-    "Before pushing, run `pytest`: every test must pass.",
-    FROZEN,
-    "Push: `git push -u origin code/<task>-<your-name>`. On GitHub click **Compare & pull request** (base: `main`).",
-    "In the description say what it changes and how to check it. **Let the hub tick your tasks:** add one line per task this PR finishes, e.g. `Done: SM-7KQ` (click a task's code on the hub to copy it).",
-    "Ask Sadiq to review it (he reviews every PR) and a teammate to merge it. **Never merge your own PR.**",
-  ], "A PR counts as code when it changes files outside docs/ and *.md."),
+    "Commit in small, real steps with clear messages, e.g. `git commit -m \"Add brightness check to quality.py\"`.",
+    "Before pushing, run `pytest` (once tests exist): every test must pass.",
+    "Push: `git push -u origin <your-branch>`. On GitHub click **Compare & pull request** (base: `main`).",
+    "In the description: what it adds, how to check it, and one line per task it finishes, e.g. `Done: SM-7KQ`.",
+    "Ask Sadiq to review it and a teammate to merge it. **Never merge your own PR.**",
+  ], "A PR counts as code when it changes files outside docs/, *.md and slides."),
 
-  "Open your writing PR": g("Your PR with writing changes (docs/, the report, the datasheet…) is open and a teammate has been asked to review it. The hub ticks this itself.", [
-    "Start from the latest main: `git checkout main`, `git pull`, then `git checkout -b docs/<task>-<your-name>` (e.g. `docs/report-s2-gladys`).",
+  "Open your writing PR": g("Your PR with writing (docs/, the report, the datasheet…) is open and Sadiq has been asked to review it. The hub ticks this itself.", [
+    BRANCH("docs/<task>-<your-name>"),
     OWN_COMMITS,
-    "Edit only the writing files for your task (`docs/…`, `*.md`). Commit with clear messages, e.g. `git commit -m \"Rewrite report §2 in my own words\"`.",
-    "Push: `git push -u origin docs/<task>-<your-name>` and open the pull request on GitHub (base: `main`).",
-    "In the description list the sections you changed, and add `Done: <task code>` for every task it finishes.",
-    "Ask Sadiq to review and a teammate to merge. **Never merge your own PR.** If they ask for changes, push new commits to the same branch.",
-  ], "Two people editing the same file causes conflicts. Say in the Chat which section you're editing, and pull main often."),
+    "Change only writing files for your task (`docs/…`, `*.md`). Commit with clear messages, e.g. `git commit -m \"Draft report §2: related work\"`.",
+    "Push and open the pull request on GitHub (base: `main`). Add `Done: <task code>` lines for the tasks it finishes.",
+    "Ask Sadiq to review it and a teammate to merge it.",
+  ], "A PR counts as writing only when every file it changes is under docs/, a *.md file or slides."),
 
-  "Review and merge a teammate's PR": g("You reviewed, approved and merged a teammate's PR, and main still passes `pytest`. The hub sees the merge on GitHub and ticks this for you.", [
-    "Pick an open PR from a teammate (never your own) and say in the Chat that you're taking it.",
-    "Open the **Commits** tab: the commits must come from your teammate's own account.",
-    "Open **Files changed** and read every line. Check: does it only change what the PR says? No changes to `models/`, `data/splits.csv`, `models/threshold.json` or the numbers in `config.json`? No photos of people, no personal data, no pesticide names or doses?",
-    "For writing: does every number match `results/`? Does it read clearly?",
-    "For code: test it yourself with `git fetch`, `git checkout <their-branch>`, then `pytest`.",
-    "Leave comments on specific lines. When it's good, click **Review changes → Approve**, then **Merge pull request**.",
-    "Update your own copy: `git checkout main` and `git pull`.",
-  ], "Sadiq reviews every PR first (roadmap rule); any teammate other than the author can then merge."),
+  "Review and merge a teammate's PR": g("You reviewed a teammate's PR, left at least one real comment, and merged it after Sadiq approved. The hub ticks this itself.", [
+    "On GitHub open **Pull requests** and pick one from a teammate that Sadiq has approved (or is reviewing).",
+    "Read **Files changed** line by line. Pull it and run it: `git fetch`, `git checkout <their-branch>`, then `pytest`.",
+    "Leave at least one real comment: a question, a clearer name, a missing check, a number that should come from `config.json`.",
+    "When it's approved and the checks pass, click **Merge pull request**, then **Delete branch**.",
+  ], "Never merge your own PR, and never merge one that breaks `pytest`."),
 
-  "Write your own row in the contribution log (doc 07), and log any AI help you used": g("Your row in `docs/07_Team_Contribution_and_AI_Use_Log.md` says truthfully what you did, with evidence, and your AI use is disclosed.", [
-    "Open `docs/07_Team_Contribution_and_AI_Use_Log.md` on a `docs/` branch.",
-    "In section 1, replace `[ID]` with your student ID, and fill **What they actually did** with only the work you really did (use this hub's ticked tasks as your list).",
-    "Under **Evidence**, give links: your merged PRs, your commits, Kaggle notebook versions, dates.",
-    "If you used an AI tool (for example to explain code or check wording), add it to section 4 and to `ai_use_log.md`: which tool, what for, and how you checked its output.",
-    "Add your own sentence to section 5 (reflection): what you'd do differently.",
-    "Commit, push and include it in your writing PR.",
-  ], "The handbook (§10.2, §11) penalises fabricated contributions and undisclosed AI use, and each of you is examined alone. Write only what you can defend."),
+  "Review and merge a second teammate's PR": g("You reviewed and merged a PR from a second, different teammate. The hub ticks this itself.", [
+    "Pick a PR from a **different** teammate than your first review.",
+    "Read every changed line, run it locally, and check the numbers come from `config.json`.",
+    "Comment, wait for the fix and Sadiq's approval, then merge and delete the branch.",
+  ], "Reviewing different parts helps you answer viva questions about the whole system."),
 
-  "Read the whole report draft and send your corrections": g("You've read every page of the report and sent your corrections to Joseph (or made them in a PR).", [
-    "Open `docs/01_Final_Report.md` (or the PDF Joseph shares) and read it from start to end.",
-    "Mark anything unclear, wrong, or that you can't explain. Check the numbers in your own sections against `results/`.",
-    "Small fixes (typos, wording): make them in a `docs/` PR. Bigger points: post them in the Chat for Joseph.",
-    "Check the report is 10–14 pages (handbook).",
+  "Write your own row in the contribution log, and log any AI help you used": g("Your row in `docs/07_contribution_log.md` was written and committed by you, and `ai_use_log.md` lists any AI help you used.", [
+    BRANCH("docs/contribution-<your-name>"),
+    "Open `docs/07_contribution_log.md` and write **your own** row: what you built (files, PRs), what you wrote (report sections), and roughly how many hours.",
+    "Link your PRs. Only claim work you did; the examiners check commits and PRs against the log.",
+    "Open `ai_use_log.md` and add every time an AI tool helped you: the date, the tool, what you asked, what you used, and how you checked it.",
+    OWN_COMMITS,
+    PR_LINE,
+  ], "The handbook penalises fabricated contributions and undisclosed AI use, so be exact."),
+
+  "Read the whole report draft and send your corrections": g("You read the whole report once and posted (or committed) your corrections.", [
+    "Pull main and open `docs/report.md` (or the PDF draft Joseph shares).",
+    "Read it all, not just your section. Mark anything unclear, any number that doesn't match `results/`, and any claim without a source.",
+    "Post your corrections in the Chat (section and sentence), or fix small typos in a `docs/` PR.",
+  ], "Every member may be asked about any part of the report at the viva."),
+
+  "Record your part of the demo video": g("Your clip (about 1 minute, your voice, your part on screen) is with Wendy.", [
+    "Agree with Wendy which part you show: Joseph the decision and the log, Roland the model, Gladys the data and a guidance card, Sadiq the quality gate and the tests, Wendy the app.",
+    "Write 4–5 short sentences you will say. Use your own words.",
+    "Record your screen with your voice (Windows: **Win + G** or Clipchamp). Show the real thing running, not slides.",
+    "Send the file to Wendy by the date she asks for.",
+  ], "The video must show a normal case, an edge case and a failure case (handbook)."),
+
+  "Do a mock viva with a teammate": g("You answered viva questions for 10 minutes with a teammate asking, and fixed the answers you got wrong.", [
+    "Pair up. Each of you asks the other for 10 minutes.",
+    "Questions to use: explain your part; walk through one function line by line; why this threshold; what happens with a blurry photo; one failure and why it happened; what you would do with more time.",
+    "Write down the questions you struggled with and look them up in the repo afterwards.",
   ]),
 
-  "Record your part of the demo video": g("Your part of the 5–8 minute demo is recorded and sent to Wendy.", [
-    "Open `docs/06_Demo_Script.md` and find the rows for your part (agree them with Wendy first).",
-    `Open the live app ${LIVE} two minutes early so it's awake, or run it on your laptop.`,
-    "Prepare the photos the script lists (a clear leaf, a similar disease, a dark photo, a blurry photo, a non-leaf).",
-    "Record your screen and voice (Windows: **Win + G**, or Clipchamp → Record screen). Say it in your own words.",
-    "Send the file to Wendy by the date she sets.",
-  ], "Show a normal, an edge and a failure case across the video: the handbook asks for all three."),
-
-  "Do a mock viva with a teammate": g("A teammate has asked you the three viva questions and you answered each without notes.", [
-    "Open `docs/VIVA_GUIDE.md`. The examiner checks three things, 1 mark each: the problem and **your** contribution, one piece of code walked through **without help**, and one real result or failure.",
-    "Book 20 minutes with a teammate (use the hub's Meeting room).",
-    "Let them ask: explain the problem in 30 seconds; walk through your code option; interpret your result or failure; then a surprise question from the “Likely questions” table.",
-    "Ask them to change a test input live (e.g. `\"blur_min\": 50` in a copy of config.json) and explain what happens. Then undo it.",
-    "Swap roles and examine them.",
-  ], "Be honest about AI help if asked (VIVA_GUIDE: “Be honest about AI help”). Never claim something you can't explain."),
-
-  "Defend your part at the viva": g("You've done your individual viva.", [
-    "The day before: run `pytest` and the app on your laptop, and re-read your viva option in `docs/VIVA_GUIDE.md`.",
-    `On the day: open ${LIVE} a few minutes early so it's awake, with your code open in an editor.`,
-    "Answer in your own words. If you don't know, say so and explain how you'd find out.",
-  ]),
+  "Defend your part at the viva": g("You defended your part at the viva.", [
+    "Before the day: pull main, run the app once, and open your files so you can show them.",
+    "Bring your student ID. Be on time.",
+    "Answer about your part in your own words; when you don't know, say what you would check.",
+  ], "Every member is examined alone, so know your own part best and the whole loop well enough to explain it."),
 
   /* ---------------------------------------------------------------- Joseph */
 
-  "Add every teammate as a collaborator on the ANANSE repo": g("All five members can push a branch and open a PR.", [
-    `Open ${REPO} → **Settings → Collaborators → Add people**.`,
-    "Invite Roland (Rolie-CODE), Gladys (anobea), Wendy (Afi-1) and Sadiq (DIQ7) with **Write** access.",
-    "Check each one has accepted (they show as collaborators, not “pending”).",
-    "Optional: **Settings → Branches → Add rule** for `main`: require a pull request with 1 approval before merging.",
+  "Create the repo's folder structure, README and requirements.txt": g("The repo on main has the agreed folders, a README that says how to run it, and a `requirements.txt` that installs.", [
+    BRANCH("setup-repo"),
+    "Make the folders (an empty folder needs a `.gitkeep`): `ananse/`, `notebooks/`, `data/`, `models/`, `results/`, `tests/`, `docs/`, `logs/`.",
+    "Add `ananse/__init__.py` so the package imports.",
+    "Write `requirements.txt` with the run-time libraries: `numpy`, `pillow`, `opencv-python-headless`, `gradio`, `pytest`, `pandas`. TensorFlow goes in a separate `requirements-train.txt` (training is on Kaggle).",
+    "Write a short README: what ANANSE is (one paragraph), how to set up, how to run `pytest` and `python app.py`, and who builds what.",
+    "Add a `.gitignore`: `.venv/`, `__pycache__/`, raw images, `*.h5` checkpoints, `logs/*.csv`.",
+    OWN_COMMITS,
+    PR_LINE,
+    "Repo **Settings → Branches**: protect `main` so changes go through PRs with one approving review.",
+  ], "Keep big files out of Git: images stay on Kaggle; only splits.csv and the final small .tflite model are committed."),
+
+  "Set up the team chat, a shared Kaggle dataset and the Sunday check-in": g("Everyone is in the chat, can open the Kaggle dataset, and the Sunday check-in is on the hub's Meetings page.", [
+    "Use the hub's Chat for the team (and the WhatsApp group for quick pings). Post the ground rules there and pin them.",
+    "On Kaggle create a private dataset for the team's cleaned images and add every member as a collaborator.",
+    "On the hub's **Meetings** page add the weekly Sunday check-in (15 minutes: done, next, blocked).",
+    "Post the hub link and ask everyone to register with their student ID.",
   ]),
-  "Confirm the team ID (G##) and the submission dates with the lecturer": g("The team ID and the M3, M4 and final dates are confirmed and posted on the hub.", [
-    "Ask the lecturer or TA for the group's team ID and confirm the dates: M3 17 Dec, M4 8 Jan, final package, demo and viva 14–15 Jan.",
-    "Post them as an announcement on the hub's Chat page.",
-    "If a date changes, edit the event on the Meetings page so everyone's reminders update.",
+
+  "Confirm the team ID (G##) and the submission dates with the lecturer": g("The team ID and the dates are confirmed in writing and posted in the Chat.", [
+    "Email or message the lecturer for the team ID (G##) and to confirm M3 (17 Dec), M4 (8 Jan) and the final package and viva (14–15 Jan).",
+    "Ask how files are submitted (portal, email, naming) and whether there is a page limit or template.",
+    "Post the answers in the Chat and update the hub's deadline events if anything changed.",
   ]),
-  "Post the team rules and the Sunday check-in time on the hub": g("The rules and the weekly check-in are on the hub, and everyone has seen them.", [
-    "On the Chat page post an announcement with the rules from the Requirements page: branches, PRs reviewed by Sadiq, numbers in config.json, seed 42, the frozen model, own commits, AI use logged.",
-    "On the Meetings page add the weekly 30-minute check-in (Sunday evening, online). Everyone can turn on reminders.",
-  ]),
-  "Put team ID, names and student IDs in docs/M3_Baseline_and_Test_Set.md": g("M3's title block has the team ID and every member's name and ID, in a merged PR.", [
-    "On a `docs/` branch open `docs/M3_Baseline_and_Test_Set.md`.",
-    "Fill in the team ID and every member's name and student ID (they're on each member page of this hub).",
-    "Read the whole document once and check each number against `results/`.",
-    "Commit, push and open the PR with `Done: <task code>`.",
-  ]),
-  "Hand in M3: baseline and test set (17 Dec)": g("M3 is handed in before 17 Dec and the receipt is posted in the Chat.", [
-    "Build the file: `python docs/build_submission.py` (needs `pypandoc_binary`), or export the markdown to PDF.",
-    "Check the PDF opens and shows the names and IDs.",
-    "Upload it where the lecturer asked, before the deadline, and post a screenshot of the confirmation in the Chat.",
-  ]),
-  "Explain choose_action() and the logger to the team in a meeting": g("Everyone has heard how the decision rules and the logger work, and can ask questions.", [
-    "Book a meeting on the hub (Meetings page) and share your screen.",
-    "Walk through `ananse/agent.py → choose_action()`: rule 1 RETAKE on a bad photo, rule 2 DIAGNOSE at or above the threshold (with `math.isclose`), rule 3 REFER.",
-    "Show `ananse/logger.py`: one row per case in `logs/cases.csv`, no photo, no personal data.",
-    "Run one test live: `pytest tests/test_agent.py -v`.",
-  ], "Each teammate's own part connects to these rules: Roland's threshold, Sadiq's quality gate, Wendy's cards."),
-  "Run notebook 06 on Kaggle and add its results (frozen baseline on the test set)": g("Notebook 06 has run, `results06.zip` is unzipped into `results/`, and it's in a merged PR.", [
-    "Make a new version of the `ananse-code` Kaggle dataset from the latest main (README **Part B**, step 1).",
-    "Import `notebooks/06_baseline_and_traces.ipynb`, add the CCMT dataset, `ananse-code` and notebook 02's output, choose CPU, and **Save Version → Save & Run All**.",
-    "Download `results06.zip` and unzip it into `results/`.",
-    "Do not change the threshold or anything else because of what it shows: it's the frozen baseline on the same test cases, for comparison only.",
-  ]),
-  "Rebuild the evaluation tables with notebook 06's numbers": g("`results/tables/` is rebuilt and the report tables show notebook 06's row.", [
-    "Run `python evaluation/make_tables.py`.",
-    "Check `results/tables/baseline_vs_agent.csv` now has the frozen baseline on the test set.",
-    "Update Table 4 in the report and tick ⏳ items in `docs/HANDBOOK_CHECKLIST.md`.",
-    "Commit with your notebook 06 results and open your code PR.",
-  ]),
-  "Update docs/M4_Prototype_and_Revision.md with the final numbers and names": g("M4 has the final numbers, names and IDs, in a merged PR.", [
-    "On a `docs/` branch update `docs/M4_Prototype_and_Revision.md`: names, IDs, team ID.",
-    "Check §3 against notebook 06's numbers and that the test count matches `pytest`.",
-    "Fill §5 (feedback log) only with feedback that was really collected with the lecturer's approval. Otherwise leave it saying none was collected.",
-  ]),
-  "Hand in M4: prototype and revision (8 Jan)": g("M4 is handed in before 8 Jan and the receipt is posted in the Chat.", [
-    "Build the file (`python docs/build_submission.py`) and check it opens.",
-    "Upload it where the lecturer asked, and post the confirmation in the Chat.",
-  ]),
-  "Rewrite report §1 (problem) and §3.1–3.2 (agent design) in your own words": OWN_WORDS("§1 and §3.1–3.2", "the M1 pitch, `ananse/agent.py`, `docs/figures/agent_loop.png`"),
-  "Rewrite report §6 (conclusion: the answer to the research question) in your own words": OWN_WORDS("§6 (the conclusion)", "`results/summary.json`, `results/tables/baseline_vs_agent.csv`"),
-  "Put names, IDs and the team ID on every document": g("Every document (01–08, M3, M4) shows the team ID, names and IDs: no `[ID]` or `[G##]` left.", [
-    "Search the repo for placeholders: `git grep -n \"\\[ID\\]\\|\\[G##\\]\\|\\[ \\]\"`.",
-    "Fill each one in, or ask the member it belongs to (never invent a contribution).",
-    "Fill the team contact in `docs/05_System_Card.md`.",
-  ]),
-  "Build the submission files with python docs/build_submission.py": g("`submission/` has every file 01–08 and each one opens.", [
-    "Pull the latest main and run `pytest` (all pass).",
-    "Run `python evaluation/make_tables.py`, `python docs/make_figures.py`, then `python docs/build_submission.py` (in `.venv311`, with `pypandoc_binary`).",
-    "Open each file in `submission/` and check page count (report 10–14 pages), names and figures.",
-  ]),
-  "Submit all eight files (01–08) before the deadline": g("All eight files are submitted and the confirmation is posted in the Chat.", [
-    "Check the Requirements page: every item ticked.",
-    "Upload 01–08 where the lecturer asked. Include the GitHub link and the live link.",
+
+  "Write config.json: cut-offs, threshold, class names and seed 42": g("`config.json` is on main with every number the code needs, and code reads it instead of hard-coding.", [
+    BRANCH("config"),
+    "Create `config.json` with: `seed` (42), `image_size` (224), `class_names` (the 12 classes, cassava ones first, in the order the model outputs them), `crop_of_class`, `blur_min`, `brightness_min`, `brightness_max`, `threshold`, `temperature`.",
+    "Put placeholder values for numbers not chosen yet (e.g. `threshold` 0.7, `temperature` 1.0) and note in the PR that Sadiq and Roland will replace them with tuned values.",
+    "Write a tiny loader in `ananse/config.py`: `load_config(path=\"config.json\")` returns the dict.",
+    NO_HARDCODE,
+    PR_LINE,
+  ], "One file for every number makes the viva question “where does 0.7 come from?” easy to answer."),
+
+  "Write the Action class and a decide() skeleton in ananse/agent.py": g("`ananse/agent.py` has the Action type and a `decide()` that returns a valid Action, and teammates can import it.", [
+    BRANCH("agent-logic"),
+    "Define the result type, e.g. a dataclass `Action` with `kind` (`\"DIAGNOSE\"`, `\"RETAKE\"` or `\"REFER\"`), `label`, `confidence`, `reason`.",
+    "Write `decide(quality_ok, probs, crop, cfg)` with a docstring saying what goes in and what comes out. For now it can return REFER for everything.",
+    "Agree the inputs with Sadiq (quality result) and Roland (probabilities) in the Chat, so all three parts fit.",
+    OWN_COMMITS,
+    PR_LINE,
+  ], "A skeleton early lets Wendy and Sadiq build against it before the model exists."),
+
+  "Write the M3 document: data, split, baseline, 5 logged failures": g("`docs/M3_baseline_and_test_set.md` covers the data, the split, the baseline and 5 logged failures, with numbers from `results/`.", [
+    BRANCH("docs/m3"),
+    "Sections: the data (from Gladys: source, licence, class counts, duplicates removed); the split (70/15/15, stratified, seed 42, test list frozen); the baseline (from Roland: model, val accuracy and macro-F1); 5 failures (image, true class, predicted class, a short reason).",
+    "Ask each owner for their part in the Chat; you put it together and check the numbers against their files.",
+    "State the research question and the targets from the pitch (macro-F1 ≥ 0.85, precision ≥ 0.90 on diagnoses).",
+    PR_LINE,
+  ], "M3 is a progress check: honest numbers beat good-looking ones."),
+
+  "Hand in M3: baseline and test set (17 Dec)": g("M3 is submitted by 23:59 on 17 Dec and the receipt is posted in the Chat.", [
+    "Export the M3 document to PDF and check names, student IDs and the team ID on the cover.",
+    "Submit it the way the lecturer asked, before 23:59 on Thu 17 Dec.",
     "Post the confirmation in the Chat.",
   ]),
-  "Practise viva Option A (the decision rules) and result 1 (precision 0.898) out loud": g("You can explain choose_action() and the 0.898 result out loud without notes.", [
-    "Read `docs/VIVA_GUIDE.md` Part 2 **Option A** and Part 3 **result 1**.",
-    "With `ananse/agent.py` open, explain each rule aloud, then why the function has no side effects.",
-    "Explain 0.898 vs 0.90: the 95% interval, why the threshold was not changed after seeing the test set.",
+
+  "Crop mask: zero the other crop's classes and renormalise": g("Given probabilities for 12 classes and a crop, the function keeps only that crop's classes and they sum to 1. Tests pass.", [
+    BRANCH("agent-logic"),
+    "The farmer picks the crop in the app, so a cassava photo should never be diagnosed as a maize disease.",
+    "Write `mask_crop(probs, crop, cfg)`: set the other crop's classes to 0 (use `crop_of_class` from `config.json`), then divide by the new sum so they add up to 1.",
+    "Handle the edge case where the sum is 0 (return the probabilities unchanged and let decide() refer).",
+    "Add a test: masked probabilities sum to 1 and the other crop's entries are 0.",
+    PR_LINE,
+  ]),
+
+  "Decision function: RETAKE, DIAGNOSE or REFER, passing Sadiq's tests": g("`decide()` implements the rule and every test in `tests/test_decision.py` passes.", [
+    BRANCH("agent-logic"),
+    "The rule, in order: if the photo fails the quality gate → **RETAKE** (with the reason: blurry, too dark, too bright). Otherwise mask to the crop, and if the top probability ≥ `threshold` → **DIAGNOSE** that class. Otherwise → **REFER** to an extension officer.",
+    "Read `threshold` from `config.json`; never type the number.",
+    "Run Sadiq's tests: `pytest tests/test_decision.py -v`. Fix the code, not the tests. If you think a test is wrong, discuss it with Sadiq.",
+    "No LLM and no randomness: the same input always gives the same action.",
+    PR_LINE,
+  ], "At the viva you will be asked to walk through decide() line by line."),
+
+  "Case logger: one row per case in logs/cases.csv, no personal data": g("Every call through the agent appends one row to `logs/cases.csv`, with no name, phone number, location or image stored.", [
+    BRANCH("case-logger"),
+    "Write `ananse/logger.py` with `log_case(...)`: append a row with a timestamp, a random case id, crop, quality result, top class, confidence, action, and the model version.",
+    "Write the header only when the file is new; use Python's `csv` module.",
+    "**No personal data**: don't store the photo, the user's name, phone number or GPS.",
+    "Add a test that logs two cases into a temporary file and reads back two rows.",
+    PR_LINE,
+  ], "The log is the “L” in the agent loop (input → decision → action → log)."),
+
+  "Write report §1: problem and beneficiaries": SECTION("§1 Problem and beneficiaries", [
+    "the problem in Ghana (cassava and maize leaf diseases, few extension officers per farmer), with sources;",
+    "who benefits and how they would use ANANSE;",
+    "the research question and the targets (macro-F1 ≥ 0.85, precision ≥ 0.90 on diagnoses, referral rate reported, under 2 s per image).",
+  ], "the pitch and the sources Gladys collected"),
+
+  "Wire the real model and agent into the app (with Wendy)": g("`python app.py` runs a real photo through quality → model → decide() → log and shows the right card.", [
+    "Sit together with Wendy (in person or in a hub meeting) and work on one branch: `integrate`.",
+    "In `app.py`, replace the fake predictor: check quality, run the TFLite model from `ananse/model.py`, call `decide()`, call `log_case()`, then show the card for the action.",
+    "Try one photo of each kind: a clear leaf, a blurry photo, a non-leaf. Check `logs/cases.csv` gets a row each time.",
+    "Run `pytest`; everything must still pass.",
+    "Both of you commit your own parts of the change from your own accounts.",
+    PR_LINE,
+  ]),
+
+  "Write report §3: agent design (PEAS, decision rule, actions)": SECTION("§3 Agent design", [
+    "PEAS: performance (macro-F1, precision on diagnoses, referral rate), environment (phone photos of leaves on farms), actuators (the three cards), sensors (the camera and the crop choice);",
+    "the agent loop: input → quality gate → model → decide() → action → log, with the diagram;",
+    "the decision rule and why each action exists (RETAKE fixes bad photos, REFER avoids confident wrong advice).",
+  ], "`config.json`, `ananse/agent.py`"),
+
+  "Write the M4 document: prototype, tests, comparison, open problems": g("`docs/M4_prototype_and_revision.md` shows the working prototype, the tests, the baseline-vs-improved comparison and the open problems.", [
+    BRANCH("docs/m4"),
+    "Sections: what works now (screenshots from Wendy), the tests (from Sadiq: how many, what they check), the comparison (baseline vs fine-tuned + calibrated, same split, from Roland), what changed since M3, open problems.",
+    "Every number from a file in `results/`. Credit each part to the member who built it.",
+    PR_LINE,
+  ]),
+
+  "Hand in M4: prototype and revision (8 Jan)": g("M4 is submitted by 23:59 on 8 Jan and the receipt is posted in the Chat.", [
+    "Export the M4 document to PDF; check the cover and the live link.",
+    "Submit before 23:59 on Fri 8 Jan.",
+    "Post the confirmation in the Chat.",
+  ]),
+
+  "Draft the full report: every section in, numbers checked": g("`docs/report.md` has all 8 sections, figures and references, and every number matches `results/`.", [
+    "Create `docs/report.md` early with the 8 headings and who writes each: §1 Joseph, §2 Gladys, §3 Joseph, §4 Roland, §5 Wendy, §6 Sadiq, §7 Gladys, §8 Joseph.",
+    "Chase sections in the Sunday check-in; merge each section's PR as it comes in.",
+    "Do one pass for consistency: the same class names, the same numbers, the same terms everywhere.",
+    "Check the length (10–14 pages) and that names and student IDs are on the cover.",
+  ], "Don't rewrite teammates' sections yourself: send them comments so the words stay theirs."),
+
+  "Write report §8: conclusion, the answer to the research question": SECTION("§8 Conclusion", [
+    "the answer to the research question, with the test numbers against the targets (met or not);",
+    "what the field check showed about real phone photos;",
+    "what you would do next with more time and data.",
+  ], "`results/` from Sadiq's evaluation and the field check"),
+
+  "Final report edit with everyone, then export the PDF": g("The final report PDF is exported, 10–14 pages, and everyone has seen it.", [
+    "Book a hub meeting with everyone and read the report together, one section each.",
+    "Fix the last issues in PRs, then export to PDF (pandoc or Word).",
+    "Check: page count, figures readable, references complete, names and IDs on the cover.",
+  ]),
+
+  "Submit every file before the deadline": g("All eight handbook files are submitted before the deadline and the receipt is in the Chat.", [
+    "Collect: 01 report, 02 source code (repo link or zip), 03 experiment artefacts, 04 datasheet, 05 system card, 06 demo video, 07 contribution and AI-use log, 08 research summary.",
+    "Name them the way the lecturer asked, with the team ID.",
+    "Submit a day early if you can. Post the receipt in the Chat.",
+  ]),
+
+  "Practise explaining decide() and one real result out loud": PRACTISE("decide() and one real result", [
+    "Open `ananse/agent.py` and explain each line: the quality check, the crop mask, the threshold, the three actions.",
+    "Pick one real case from `logs/cases.csv` or the evaluation and explain why the agent chose that action.",
   ]),
 
   /* ---------------------------------------------------------------- Roland */
 
-  "Read notebooks 02–04 and models/README.md, and list what you don't understand": g("You've read the three notebooks and posted your list of questions in the Chat.", [
-    "Open `notebooks/02_baseline.ipynb`, `03_finetune.ipynb` and `04_calibrate_threshold.ipynb` on GitHub (outputs are saved, so you see the results).",
-    "Read `models/README.md` and `config.json` → `training` and `calibration`.",
-    "Write down every line you couldn't explain to a classmate, and post the list in the Chat. Study videos on your page cover most of it.",
+  "Pair with Gladys on duplicates and the split": g("You and Gladys agree how duplicates are removed and the split is made, and you know where `data/splits.csv` is.", [
+    "Meet Gladys (in person or a hub meeting) while she runs notebook 01.",
+    "Check together: duplicates are removed **before** the split, the split is stratified by class with seed 42, and no image is in two splits.",
+    "Agree how your notebooks will read the data: the Kaggle dataset path plus `data/splits.csv` (columns such as `path`, `label`, `split`).",
+  ], "If near-duplicates land in train and test, the test score is inflated. That's the main leakage risk."),
+
+  "Baseline: frozen MobileNetV2 + a new 12-class head (notebook 02)": g("`notebooks/02_baseline.ipynb` trains a frozen MobileNetV2 with a new 12-class head on the train split and is committed with its outputs.", [
+    BRANCH("baseline"),
+    "On Kaggle, create a notebook with the GPU on and add the team dataset.",
+    "Load the train and validation rows of `data/splits.csv`. Never load the test rows.",
+    "Build: `MobileNetV2(include_top=False, weights=\"imagenet\", input_shape=(224,224,3))`, set `trainable = False`, then global average pooling, dropout, and a `Dense(12, activation=\"softmax\")`.",
+    "Use the MobileNetV2 `preprocess_input`; set seed 42 (`tf.keras.utils.set_random_seed(42)`).",
+    "Train for a few epochs with early stopping on validation loss. Save the model and the history.",
+    "Download the notebook (with outputs) and commit it to `notebooks/` from your account.",
+    PR_LINE,
+  ], "The baseline should be simple and fair: the same split and image size as the improved model."),
+
+  "Record the baseline's validation accuracy and macro-F1": g("`results/baseline_val.json` (or a table in `results/`) holds the baseline's val accuracy and macro-F1, and the notebook prints them.", [
+    "Predict on the validation split, then use `sklearn.metrics`: `accuracy_score` and `f1_score(..., average=\"macro\")`.",
+    "Save them to `results/baseline_val.json` with the date and the notebook name.",
+    "Post the two numbers in the Chat for Joseph's M3 document.",
+  ], "Macro-F1 treats every class equally, so a rare disease counts as much as a common one."),
+
+  "Log 5 baseline failures from the validation set for M3": g("`results/baseline_failures.md` lists 5 validation images the baseline got wrong, each with true class, predicted class, confidence and a short reason.", [
+    "Find validation images where the prediction is wrong; pick 5 different kinds (e.g. two similar diseases, a dark photo, a leaf with two problems).",
+    "For each, write: file name, true class, predicted class, confidence, and your guess why.",
+    "Include small thumbnails if you can. Commit to `results/`.",
+  ], "These are the handbook's “≥ 5 real failures”, so they must be real cases, not invented."),
+
+  "Fine-tune the top layers with augmentation and class weights (notebook 03)": g("`notebooks/03_finetune.ipynb` fine-tunes the top layers, beats the baseline's val macro-F1, and is committed with outputs.", [
+    BRANCH("finetune"),
+    "Start from the baseline. Add augmentation layers (random flip, rotation, zoom, brightness).",
+    "Compute class weights from the train counts (`sklearn.utils.class_weight.compute_class_weight`) so rare classes count.",
+    "Unfreeze the top part of MobileNetV2 (e.g. the last 30–40 layers), keep BatchNorm layers frozen, and train with a low learning rate (e.g. 1e-5).",
+    "Choose the best epoch on **validation** macro-F1 only. " + TEST_ONCE,
+    "Save the best model and commit the notebook with outputs.",
+    PR_LINE,
   ]),
-  "Re-run notebook 02 (baseline) on your own Kaggle account and record the validation macro-F1": g("Notebook 02 has run on your Kaggle account and you've posted its validation macro-F1 (expected about 0.866) in the Chat.", [
-    "Follow README **Part B**: upload the repo as your own private Kaggle dataset `ananse-code`, and add the CCMT dataset.",
-    "Import `notebooks/02_baseline.ipynb`, turn on **GPU** and Internet, add both inputs, and **Save Version → Save & Run All**.",
-    "When it finishes, note the validation accuracy and macro-F1. Compare with the saved notebook (about 0.866).",
-    "Small differences are normal on a GPU. Write down any difference and why you think it happened.",
-    FROZEN,
-  ], "Keep this Kaggle version: it's your evidence (link it in doc 07)."),
-  "Write the baseline results in M3 §3 in your own words": OWN_WORDS("M3 §3 (baseline results) in `docs/M3_Baseline_and_Test_Set.md`", "notebook 02's output, `results/tables/baseline_vs_agent.csv`"),
-  "Explain the baseline to the team: frozen MobileNetV2 + a new 12-class head": g("You've explained the baseline in a team meeting and answered questions.", [
-    "Prepare 3 points: what transfer learning is; what's frozen and what's trained; the result (validation macro-F1 ≈ 0.866).",
-    "Show the model-building cell in notebook 02 during a hub meeting.",
-    "Explain why the two trivial baselines (most common class) score so low on macro-F1.",
+
+  "Keep a table of every training run: name, settings, val macro-F1": g("`results/training_runs.md` lists every run, including the bad ones, with its settings and val macro-F1.", [
+    "Make a table: run name, date, notebook, what changed (layers unfrozen, learning rate, augmentation, epochs), val accuracy, val macro-F1, notes.",
+    "Add a row after every run, even failed ones. Don't delete rows.",
+    "Commit it in its own PR (a `*.md` file counts as writing).",
+  ], "The examiners like to see the runs you tried, not just the winner. It also answers “why these settings?”."),
+
+  "Temperature scaling and threshold sweep on the validation set (notebook 04)": g("`notebooks/04_threshold.ipynb` finds the temperature T and the threshold on validation data, and the chosen values are in `config.json`.", [
+    BRANCH("calibration"),
+    "Get the model's logits on the validation set. Find the single number T that minimises the negative log-likelihood of `softmax(logits / T)` (try a grid, e.g. 0.5 to 3.0).",
+    "With calibrated probabilities, sweep the threshold from 0.30 to 0.95: for each, compute coverage (share diagnosed) and precision on the diagnosed cases.",
+    "Pick the lowest threshold where precision ≥ 0.90 (the pitch's target). Plot the precision–coverage curve and save it to `results/`.",
+    "Put `temperature` and `threshold` in `config.json`. " + TEST_ONCE,
+    PR_LINE,
+  ], "Calibration makes “0.9 confident” mean right about 90% of the time, which is what the threshold relies on."),
+
+  "Export to TFLite, check it matches Keras and time it on CPU": g("`models/ananse.tflite` is committed, its predictions match Keras on validation images, and the CPU time per image is recorded.", [
+    BRANCH("calibration"),
+    "Convert: `tf.lite.TFLiteConverter.from_keras_model(model)` and write the `.tflite` file (try default optimisation for a smaller file).",
+    "Load it with `tf.lite.Interpreter`, run 100 validation images, and check the top class matches Keras on almost all of them.",
+    "Time it on a laptop CPU (no GPU): average milliseconds per image. Target: under 2 s per image including the quality check.",
+    "Write `ananse/model.py`: load the interpreter once and return the 12 probabilities for an image (apply the temperature from `config.json`).",
+    "Save the match rate and timing in `results/`. Commit the `.tflite` file (it is small).",
+    PR_LINE,
   ]),
-  "Re-run notebooks 03–04 and check you get T ≈ 1.19 and threshold 0.50 again": g("Notebooks 03 and 04 have run on your account and you've posted T and the threshold in the Chat.", [
-    "Import `03_finetune.ipynb`, add notebook 02's output as input, GPU on, **Save & Run All**.",
-    "Then `04_calibrate_threshold.ipynb` with 03's output. Note the temperature T (frozen value 1.1859) and the threshold the rule picks (frozen value 0.50).",
-    "Explain the rule in your own words: the lowest of 0.50, 0.55, …, 0.95 whose **validation** precision is ≥ 0.90.",
-    "**Do not** copy your new `threshold.json` or `.tflite` into `models/`. The frozen ones stay.",
-  ]),
-  "Add a reproduction note to models/README.md: your run, date and numbers": g("`models/README.md` has a short “Reproduced by” note with your run, in a merged PR.", [
-    "On a `code/` branch, add a section **Reproduction check** to `models/README.md`: date, your Kaggle notebook versions, validation macro-F1, T, threshold, and any differences from the frozen values.",
-    "Commit, push and open your code PR with `Done: <task code>`.",
-  ]),
-  "Time 100 TFLite predictions on your laptop and note the mean": g("You know the mean prediction time on your laptop and it's in your reproduction note.", [
-    "In `.venv311`, open Python in the repo folder.",
-    "Load the agent with the real model (see how `app.py` does it), then time 100 calls on one test photo with `time.perf_counter()`.",
-    "Compare with the report (about 18 ms per image; target under 2 s).",
-  ]),
-  "Write the model problems in M4 §6 (unresolved problems) in your own words": OWN_WORDS("M4 §6 items about the model (in `docs/M4_Prototype_and_Revision.md`)", "`results/tables/top_confusions.csv`, `results/tables/per_class.csv`"),
-  "Rewrite report §3.4–3.5 and §5.1 (model, calibration, threshold) in your own words": OWN_WORDS("§3.4–3.5 and §5.1", "`models/threshold.json`, notebooks 02–04"),
-  "Practise viva Options C (calibration) and E (training) out loud": g("You can explain temperature scaling, the threshold rule and fine-tuning without notes.", [
-    "Read `docs/VIVA_GUIDE.md` Part 2 **Option C** and **Option E**.",
-    "Explain aloud: why T > 1 softens over-confident outputs; how T was picked (lowest NLL on validation); the crop mask; why BatchNorm stays frozen when fine-tuning; class weights; early stopping.",
+
+  "Freeze the model: tag model-v1.0 by 27 Dec": g("Tag `model-v1.0` exists on GitHub, pointing at the commit with the final model and config.json.", [
+    "Make sure the final `.tflite`, `config.json` (temperature, threshold) and notebooks 02–04 are merged into main.",
+    "Pull main, then: `git tag -a model-v1.0 -m \"Frozen model for the final evaluation\"` and `git push origin model-v1.0`.",
+    "Post in the Chat: the model is frozen, no more training or tuning.",
+    "Only now may the test set be used, once, with Sadiq.",
+  ], "Freezing before the test run is what makes the test score honest."),
+
+  "Run the final test-set evaluation once (with Sadiq)": g("The frozen model has been run once on the test split, together with Sadiq, and the outputs are saved in `results/`.", [
+    "Do it together (in person or a hub meeting), after tag `model-v1.0`.",
+    "Check out the tag: `git checkout model-v1.0`. Run Sadiq's evaluation notebook on the test rows of `data/splits.csv`.",
+    "Save the raw predictions (`results/test_predictions.csv`) and the metrics. Don't change anything afterwards and don't run it again with new settings.",
+    "If something is clearly broken (a bug, not a low score), write down what happened before fixing and re-running, and say so in the report.",
+  ], "The test set is used once. A second, better-looking run after changes is not an honest test score."),
+
+  "Write report §4: model, training runs, calibration, threshold": SECTION("§4 Model", [
+    "the baseline and the fine-tuned model (MobileNetV2, what was frozen, augmentation, class weights);",
+    "the training-runs table (summarised) and why you chose the final settings;",
+    "temperature scaling (the value of T) and how the threshold was chosen on validation data (the precision–coverage curve);",
+    "the TFLite size and CPU time.",
+  ], "`results/training_runs.md`, `results/`, `config.json`"),
+
+  "Practise explaining training, calibration and the threshold out loud": PRACTISE("training, calibration and the threshold", [
+    "Explain transfer learning: why start from ImageNet weights, what was frozen and what was fine-tuned.",
+    "Explain temperature scaling in one sentence, and how the threshold trades precision against coverage.",
+    "Explain why the test set was used only once, after the freeze.",
   ]),
 
   /* ---------------------------------------------------------------- Gladys */
 
-  "Read notebook 01, data/DATA_NOTES.md and the datasheet (doc 04)": g("You've read them and posted your questions in the Chat.", [
-    "Open `notebooks/01_data_prep.ipynb` on GitHub and follow it cell by cell: folder mapping, pHash, union-find, conflicting labels, the stratified split.",
-    "Read `data/DATA_NOTES.md`, `data/README.md` and `docs/04_Data_Datasheet.md`.",
-    "Post anything you can't explain in the Chat.",
+  "Download CCMT raw images and record the licence in data/LICENCE.txt": g("The CCMT raw images are on the team's Kaggle dataset and `data/LICENCE.txt` names the source, the licence and the citation.", [
+    BRANCH("data-prep"),
+    "Find the CCMT dataset (crop pests and diseases from Ghana: cassava, cashew, maize, tomato). Use the **raw** images, not the augmented set.",
+    "Read its licence and how it asks to be cited.",
+    "Upload the raw cassava and maize folders to the team's Kaggle dataset (images stay out of Git).",
+    "Write `data/LICENCE.txt`: dataset name, authors, year, link, licence, the full citation, and the date you downloaded it.",
+    PR_LINE,
+  ], "Provenance and permission are a handbook requirement (ethics), and the datasheet needs them."),
+
+  "Keep cassava and maize only, mapped to the 12 classes, with a class-count table": g("Notebook 01 keeps only cassava and maize images, maps them to the 12 class names in `config.json`, and saves a class-count table to `results/`.", [
+    "Start `notebooks/01_data_prep.ipynb` (Kaggle or your laptop).",
+    "List every image with its folder, keep only the cassava and maize folders, and map each folder to one of the 12 class names (agree the names with Joseph for `config.json`).",
+    "Drop files that don't open (use Pillow) and record how many you dropped.",
+    "Count images per class and save `results/class_counts.csv`. Note the smallest classes: Roland needs this for class weights.",
+    OWN_COMMITS,
+    PR_LINE,
   ]),
-  "Check data/LICENCE.txt against the CCMT page on Mendeley Data": g("You've confirmed the licence text matches the dataset page (or flagged a difference).", [
-    "Open the CCMT page on Mendeley Data (DOI 10.17632/bwh3zbpkpv.1).",
-    "Compare its licence with `data/LICENCE.txt` and the citation in the datasheet (Mensah et al., 2023).",
-    "Post “licence checked on <date>” in the Chat, or a fix in a `docs/` PR.",
+
+  "Remove near-duplicates with a perceptual hash": g("Near-duplicate images are removed before the split, and the notebook records how many were removed.", [
+    "Install `imagehash`. For each image compute `imagehash.phash(Image.open(path))`.",
+    "Treat two images as duplicates when their hashes differ by a small distance (e.g. ≤ 4). Keep one of each group.",
+    "Look at 10 groups by eye to check the distance is sensible (not merging different leaves).",
+    "Record: images before, duplicate groups found, images removed, images after.",
+    PR_LINE,
+  ], "Duplicates must go before the split, or the same leaf ends up in train and test."),
+
+  "Make the stratified 70/15/15 split and commit data/splits.csv": g("`data/splits.csv` is on main with one row per image (path, label, crop, split) and the class proportions are about the same in each split.", [
+    "Use `sklearn.model_selection.train_test_split` twice with `stratify=label` and `random_state=42`: first 70% train vs 30%, then the 30% into 15% validation and 15% test.",
+    "Write `data/splits.csv` with columns such as `path`, `label`, `crop`, `split`.",
+    "Print a table of counts per class per split and save it to `results/split_counts.csv`.",
+    "Commit the CSV (not the images).",
+    PR_LINE,
   ]),
-  "Check data/splits.csv yourself: no image in two splits, and the class counts match": g("You've checked with your own few lines of Python that no path is in two splits, and the counts match.", [
-    "In the repo, open Python: `import pandas as pd; df = pd.read_csv(\"data/splits.csv\")`.",
-    "Check no path appears twice: `df.path.duplicated().sum()` should be 0.",
-    "Count per class and split: `df.groupby([\"label\",\"split\"]).size().unstack()` and compare with `data/class_counts.csv`.",
-    "Post the result in the Chat. Don't edit splits.csv.",
+
+  "Check no image is in two splits, then freeze the test case list": g("A check in the notebook (or a test) shows no path or hash appears in two splits, and the test list is frozen for M3.", [
+    "Check paths: each path appears exactly once in `data/splits.csv`.",
+    "Check hashes: no perceptual hash from the test split is within the duplicate distance of a train image.",
+    "Add a small test with Sadiq, e.g. `tests/test_splits.py`, that fails if a path is in two splits.",
+    "Announce in the Chat: the test list is frozen. From now on nobody changes `data/splits.csv`.",
+  ], "This is the handbook's “test set frozen before final tuning”."),
+
+  "Spot-check 20 random images per class": g("You looked at 20 random images per class and wrote down any that look mislabelled or unusable.", [
+    "In the notebook, sample 20 random images per class (seed 42) and show them in a grid.",
+    "For each class note: images that look like a different class, not a leaf, or too blurry to judge.",
+    "Save your notes to `results/spot_check.md` and tell Roland about any class that looks noisy.",
+  ], "Label noise is a real limitation worth one honest sentence in the datasheet and §7."),
+
+  "Write the 12 guidance cards in guidance.json, every card cited": g("`guidance.json` has one card per class (12), each with plain-language advice and a source, and none names a pesticide or a dose.", [
+    BRANCH("guidance-cards"),
+    "For each class find published advice: national extension materials, CABI PlantwisePlus, IITA, FAO or university extension guides.",
+    "Write each card in plain words: what it is, what the farmer should do (cultural practices: remove infected plants, clean cuttings, rotate crops…), and “confirm with an extension officer”.",
+    "Give every card a `source` (author or organisation, year, title, link).",
+    "**No pesticide names or doses** and nothing that isn't in the source.",
+    "Healthy classes get a card too (e.g. “no disease seen; keep monitoring”).",
+    PR_LINE,
+  ], "Wrong advice can hurt a farmer's harvest. If you can't find a source, say so rather than guess."),
+
+  "Write the datasheet: origin, licence, cleaning, split, limits": g("`docs/04_data_datasheet.md` answers where the data came from, its licence, how it was cleaned and split, and its limits.", [
+    BRANCH("docs/datasheet-gladys"),
+    "Sections: motivation, composition (classes and counts), collection (who took the photos, where, when), licence and citation, cleaning (dropped files, duplicates), the split, known limits (one region, lab-like backgrounds, label noise), and intended use.",
+    "Every number from `results/class_counts.csv`, `results/split_counts.csv` and the duplicate counts.",
+    PR_LINE,
   ]),
-  "Spot-check 20 random images per class on Kaggle (240 in all)": g("You've looked at 20 random images in each of the 12 classes and listed suspicious ones.", [
-    "In a Kaggle notebook with the CCMT dataset, read `data/splits.csv` (from `ananse-code`) and pick 20 random rows per class with `random_state=42`.",
-    "Show them in a grid with their labels and look at each one.",
-    "List file names that look mislabelled, or aren't a plant at all, with the reason.",
-  ], "Do NOT drop or move images in the frozen split. The list goes in the datasheet as a known limitation."),
-  "Record the mislabelled images in the datasheet (don't change the frozen split)": g("The datasheet lists the spot-check: how many checked, what was found, in a merged PR.", [
-    "On a `docs/` branch, add a short **Spot-check** paragraph to `docs/04_Data_Datasheet.md`: date, 240 images checked, how many looked wrong per class, a few file names.",
-    "Say clearly the split was not changed, because the model was already frozen.",
-    "Commit, push and include it in your writing PR.",
+
+  "Write report §2: related work and the dataset": SECTION("§2 Related work and the dataset", [
+    "at least 5 sources, at least 3 of them papers: plant disease classification, the CCMT dataset paper, transfer learning with MobileNet, calibration or abstention;",
+    "how ANANSE differs (real Ghana photos, a quality gate, refusing when unsure);",
+    "the dataset in short (the full detail is in the datasheet).",
+  ], "your datasheet and `results/class_counts.csv`"),
+
+  "Check every guidance card against its source, with Joseph": g("Each of the 12 cards has been read against its source by you and Joseph, and any fixes are merged.", [
+    "Sit with Joseph. For each card, open the source and read them side by side.",
+    "Check: every sentence is supported, no pesticide names or doses, “confirm with an extension officer” is there, the citation is complete.",
+    "Fix problems in a PR and note in `results/guidance_check.md` that all 12 were checked, by whom and when.",
   ]),
-  "Open every source link in guidance.json and confirm each card matches its source": g("Every one of the 12 cards has been read against its source and you've noted any mismatch.", [
-    "Open `guidance.json`. For each class, open the link in `source`.",
-    "Check `what_it_is` and `next_steps` say the same thing as the source, in plainer words. Nothing extra.",
-    "Check there are **no pesticide names and no doses** anywhere.",
-    "Note each card as OK, or what needs changing.",
-  ], "If a link is dead, find the same document on the publisher's site. Never replace it with a source you haven't read."),
-  "Record the guidance check: date, what you checked and any fixes": g("The guidance check is recorded (and any fix made) in a merged PR.", [
-    "On a `docs/` branch: fix any card that didn't match its source, wording only.",
-    "Update the `_comment` at the top of `guidance.json` (or doc 07) with “Checked against sources by <name> on <date>”.",
-    "Run `pytest`: tests check every class has a card.",
-    "Commit and include it in your writing PR.",
+
+  "Take 30–50 field-check photos of leaves (with Sadiq)": g("30–50 of the team's own phone photos of cassava and maize leaves are in the team's shared folder, with no faces, people or locations.", [
+    "Plan with Sadiq: a mix of healthy and sick leaves of both crops, some good photos and some deliberately bad (blurry, dark) ones.",
+    "Take the photos with normal phones (a farm, a market, a garden). Turn off location tagging. No people in the frame.",
+    "Name files with the crop and what you think it shows, e.g. `cassava_healthy_07.jpg`, and note any you are unsure of.",
+    "Upload them to the team's shared folder (not Git) and tell Sadiq they are ready.",
+  ], "Never ask for or record the owner's name, phone or farm location."),
+
+  "Error analysis: which classes get confused and why, with example images": g("`results/error_analysis.md` names the most confused class pairs, shows example images, and gives a reason for each.", [
+    "Start from Sadiq's test confusion matrix and the field-check results.",
+    "List the top confused pairs (true → predicted, how many).",
+    "For each pair, look at 2–3 example images and write why it happens: similar symptoms, early stage, two diseases at once, background, lighting.",
+    "Include at least 5 real failures, each with its image, the action ANANSE took, and whether REFER caught it.",
+    PR_LINE,
   ]),
-  "Take 30–50 field-check photos of cassava and maize leaves with Sadiq": g("30–50 leaf photos are in `field_photos/<crop>/<expected>/` on Sadiq's laptop.", [
-    "Read the top of `evaluation/field_check.py` together.",
-    "**Turn off “save location”** in the phone camera. Photograph leaves only: no people, no faces, no house numbers.",
-    "Go to a campus garden, a nearby farm or a market. Take cassava and maize leaves: healthy and sick, plus a few “not a leaf” photos.",
-    "Sort them into folders `field_photos/cassava/<class or unsure>/` and `field_photos/maize/...`. Use `unsure` when you don't know.",
-  ], "Photos never go into git (field_photos/ is local only)."),
-  "Check the report's 12 references open and match their DOI or publisher page": g("All 12 references open and match, or you've flagged the ones that don't.", [
-    "Open the References section of `docs/01_Final_Report.md`.",
-    "For each: open the DOI or link, and check authors, year, title and journal match exactly.",
-    "Fix formatting in a `docs/` PR; report anything wrong in the Chat.",
-  ]),
-  "Rewrite report §2 (related work) and §3.3 (dataset) in your own words": OWN_WORDS("§2 and §3.3", "the references themselves, `docs/04_Data_Datasheet.md`, `data/class_counts.csv`"),
-  "Rewrite report §5.4 (error analysis) and the ethics and limitations in §6 in your own words": OWN_WORDS("§5.4 and the ethics and limitations in §6", "`results/tables/failure_log.csv`, `results/tables/top_confusions.csv`, `docs/05_System_Card.md`"),
-  "Practise viva Option D (the data pipeline) and failure T0410 out loud": g("You can explain pHash de-duplication, the split and failure T0410 without notes.", [
-    "Read `docs/VIVA_GUIDE.md` Part 2 **Option D** and Part 3 **failure T0410**.",
-    "Explain aloud: what pHash is, why ≤ 4 bits means a near-duplicate, why de-duplicate **before** splitting, why the 225 conflicting groups were dropped, the 70/15/15 split with seed 42.",
+
+  "Write report §7: error analysis, limitations, safety and ethics": SECTION("§7 Error analysis, limitations, safety and ethics", [
+    "the error analysis (summarised) with example failures;",
+    "limitations: one dataset and region, photo conditions, crops covered, what the field check showed;",
+    "safety: the threshold and REFER, no pesticide advice, every diagnosis says to confirm with an officer;",
+    "ethics: data licence, no personal data, AI-use disclosure.",
+  ], "`results/error_analysis.md`, the datasheet, the field check"),
+
+  "Practise explaining the data pipeline and one failure out loud": PRACTISE("the data pipeline and one failure", [
+    "Explain the pipeline: raw CCMT → cassava and maize → duplicates removed → stratified 70/15/15 split → frozen test list.",
+    "Explain why duplicates must go before the split.",
+    "Show one real failure image and explain why the model got it wrong.",
   ]),
 
   /* ---------------------------------------------------------------- Wendy */
 
-  "Read app.py and ananse/cards.py, then try all three actions in the app": g("You've read both files and made the app show DIAGNOSE, RETAKE and REFER.", [
-    "Read `app.py` (the Gradio page) and `ananse/cards.py` (how each action becomes a card).",
-    "Run the app on your laptop and make each card appear: a clear leaf (DIAGNOSE), a very dark or blurry photo (RETAKE), a non-leaf or unclear case (REFER).",
-    "Note where each card's text comes from (`guidance.json` for diagnoses).",
+  "Wireframe the 3 screens: input, diagnosis, retake or refer": g("`docs/wireframes.md` (or images in `docs/`) shows the input screen and the result screens, agreed by the team.", [
+    "Sketch on paper or in Figma/Excalidraw: (1) input: pick crop, take or upload photo; (2) the DIAGNOSE card; (3) the RETAKE card with a tip, and the REFER card.",
+    "Keep it simple for a farmer's phone: big buttons, short sentences, one action per screen.",
+    "Commit the images to `docs/` with a short note and share them in the Chat for comments.",
+    PR_LINE,
   ]),
-  "Test the live app on two phones over mobile data and note any problems": g("You've used the live app on two phones over mobile data and posted what worked and what didn't.", [
-    `Open ${LIVE} on two different phones, on mobile data (not Wi-Fi). Wait for it to wake.`,
-    "Take a photo with the camera and upload one from the gallery. Try both crops.",
-    "Note: load time, whether buttons are easy to tap, whether the card is readable.",
-    "Post the notes in the Chat. They feed your interface improvement.",
+
+  "Gradio app skeleton with a fake predictor (app.py)": g("`python app.py` opens a Gradio page where you pick a crop, upload a photo and get a result from a fake predictor.", [
+    BRANCH("app-skeleton"),
+    "Install Gradio and make `app.py` with a `gr.Blocks` layout: a crop radio (cassava/maize), an image input, a button and an output area.",
+    "Write a `fake_predict(image, crop)` that returns a made-up action and label so you can build the screens before the model exists.",
+    "Run `python app.py` and open http://127.0.0.1:7860.",
+    OWN_COMMITS,
+    PR_LINE,
+  ], "The fake predictor means nobody waits for the model: you build the UI in parallel."),
+
+  "Show all three card types from the fake predictor": g("The app can show a DIAGNOSE, a RETAKE and a REFER card (choose which in fake mode).", [
+    "Make the fake predictor return each action in turn (or based on the file name) so you can see all three.",
+    "Build each card's layout following the wireframes.",
+    "Take a quick screenshot of each and post them in the Chat.",
+    PR_LINE,
   ]),
-  "Draw the three screens as they are now (input, diagnosis, retake or refer)": g("A simple drawing of the three screens is shared with the team.", [
-    "Sketch on paper or in any drawing tool: (1) input with crop choice and photo, (2) the diagnosis card, (3) the retake or refer card.",
-    "Mark what you'd improve. Share it in the Chat.",
+
+  "Result cards in plain words: diagnosis, retake tip, referral": g("The three cards read in plain words, the DIAGNOSE card uses the text from `guidance.json`, and every diagnosis says to confirm with an officer.", [
+    BRANCH("result-cards"),
+    "Put the card text in `ananse/cards.py`: a function per action that returns the text or HTML.",
+    "DIAGNOSE: the disease name, the guidance card from `guidance.json` and its source, and “confirm with an extension officer”.",
+    "RETAKE: the reason (blurry, too dark, too bright) and one tip (hold still, move to daylight, fill the frame with one leaf).",
+    "REFER: say ANANSE isn't sure, and how to reach an extension officer.",
+    "Read the cards to someone who isn't in the course: can they tell what to do?",
+    PR_LINE,
   ]),
-  "Make one real improvement to the interface (wording or layout, never the rules or numbers)": g("One clear interface improvement is merged, and `pytest` still passes.", [
-    "Pick one problem from your phone test (e.g. a clearer retake tip, bigger text, a clearer referral message).",
-    "On a `code/` branch, change only `app.py` or `ananse/cards.py` wording or layout.",
-    FROZEN,
-    "Keep the safety rules: every diagnosis still says to confirm with an extension officer, and REFER never shows a guess.",
-    "Run `pytest` and the app, check all three cards, then commit and open your code PR.",
+
+  "Show confidence as High / Medium, never a raw number": g("The cards show “High” or “Medium” confidence (cut-offs from `config.json`) and no percentages.", [
+    "Add a confidence band to `config.json` (e.g. `confidence_high`); anything diagnosed below it is Medium.",
+    "Map the confidence to a word in `ananse/cards.py`; never show 0.87 or 87%.",
+    "Add a test with Sadiq that a high and a medium value give the right word.",
+    PR_LINE,
+  ], "A raw number looks more precise than it is; a word is easier for a farmer to act on."),
+
+  "Wire the real model and agent into the app (with Joseph)": g("`python app.py` runs a real photo through quality → model → decide() → log and shows the right card.", [
+    "Sit together with Joseph (in person or in a hub meeting) and work on one branch: `integrate`.",
+    "Replace `fake_predict` with the real pipeline: Sadiq's quality check, Roland's model, Joseph's `decide()` and `log_case()`. Keep fake mode behind a `config.json` flag for demos without the model.",
+    "Try a clear leaf, a blurry photo and a non-leaf; check the card and the log row for each.",
+    "Run `pytest`. Both of you commit your own parts from your own accounts.",
+    PR_LINE,
   ]),
-  "Take clean screenshots of all three cards for the report": g("Screenshots of the three cards are in `docs/figures/` in a merged PR.", [
-    "Make each card appear in the app (desktop width and phone width in browser dev tools).",
-    "Save them as `docs/figures/card_diagnose.png`, `card_retake.png`, `card_refer.png`.",
-    "Use dataset photos or your own leaf photos: no people.",
-    "Commit and include them in your writing PR.",
+
+  "Deploy the app on Render and test it on two phones": g("The app is live on a public link, and you tested it on two different phones.", [
+    BRANCH("deploy"),
+    "Make the app listen where Render expects: `demo.launch(server_name=\"0.0.0.0\", server_port=int(os.environ.get(\"PORT\", 7860)))`.",
+    "Use the TFLite runtime (small) rather than full TensorFlow so it fits the free plan.",
+    "On Render: **New → Web Service**, pick the team repo, set the build (`pip install -r requirements.txt`) and start (`python app.py`) commands.",
+    "Open the link on two phones (one Android at least), take a real leaf photo with each and check the card.",
+    "Post the link in the Chat and add it to the README.",
+  ], "The free plan sleeps when idle: open the link a minute before any demo."),
+
+  "Write report §5: interface, screens and guidance cards": SECTION("§5 Interface", [
+    "the screens (one screenshot each), and the design choices (plain words, confidence as a word, one action per card);",
+    "how a guidance card is chosen and shown with its source;",
+    "the phone test: which phones, what worked, what you changed.",
+  ], "your screenshots, `guidance.json`"),
+
+  "Take screenshots of all three cards for the report": g("Clear screenshots of the input screen and the DIAGNOSE, RETAKE and REFER cards are in `docs/figures/`.", [
+    "Run the real app and make each card appear with a real photo.",
+    "Take screenshots on a phone and on a laptop; crop them neatly.",
+    "Save them to `docs/figures/` with clear names and commit them.",
+    PR_LINE,
   ]),
-  "Write M4 §4 (safety and abstention demonstration) in your own words": OWN_WORDS("M4 §4 (in `docs/M4_Prototype_and_Revision.md`)", "your screenshots, `results/tables/action_outcomes.csv`"),
-  "Make the slides (about 10)": g("About 10 slides are ready and in the repo (as PDF) in a merged PR.", [
-    "Slides: problem, the agent loop, data, model, decision rule, live demo, results, limitations, team.",
-    "Use the figures in `docs/figures/` and `results/` (confusion matrix, precision–coverage).",
-    "Ask each member to check the slide about their part.",
-    "Save as PDF in `docs/slides.pdf` and add it in your writing PR.",
+
+  "Make the slides (about 10)": g("About 10 slides are ready and shared with the team, and everyone has seen their slide.", [
+    "Suggested order: the problem; the research question; data; the agent loop; the model; the decision rule; the app (screenshots); results vs targets; field check and failures; conclusion.",
+    "Ask each owner for one key figure or number for their slide.",
+    "Big text, one idea per slide, numbers from `results/` only.",
+    "Save the PDF in `slides/` and share the link in the Chat.",
   ]),
-  "Record and edit the 5–8 minute demo video with docs/06_Demo_Script.md": g("The edited video is 5–8 minutes and shows a normal, an edge and a failure case.", [
-    "Collect each member's recorded part.",
-    "Join them in Clipchamp (or similar) following `docs/06_Demo_Script.md`. Add short titles between parts.",
-    "Check length (5–8 minutes; the handbook overrides the roadmap's 2 minutes), sound and readability.",
-    "Share it with the team to check before uploading.",
+
+  "Record and edit the 5–8 minute demo video": g("The demo video is 5–8 minutes and shows a normal, an edge and a failure case with every member's part.", [
+    "Plan the order with the team and collect each member's clip.",
+    "Record the main walkthrough of the live app: a clear leaf (DIAGNOSE), a dark or blurry photo (RETAKE), a non-leaf or unclear case (REFER).",
+    "Edit (Clipchamp or similar): add titles, cut pauses, check the sound, keep it between 5 and 8 minutes.",
+    "Export as MP4 and share it with the team for one last check.",
   ]),
-  "Rewrite report §4 (implementation: the interface) in your own words": OWN_WORDS("the interface part of §4", "`app.py`, `ananse/cards.py`, your screenshots"),
-  "Upload the demo video (06_Demonstration.mp4) and the slides": g("The video and slides are uploaded and the confirmation is posted in the Chat.", [
-    "Name the video `06_Demonstration.mp4`.",
-    "Upload it with the slides where the lecturer asked (with Joseph), and post the confirmation.",
+
+  "Upload the demo video and the slides": g("The video and slides are uploaded where the lecturer asked, and the links are in the Chat.", [
+    "Upload the video (e.g. YouTube unlisted or Google Drive with “anyone with the link”), and test the link in a private window.",
+    "Upload the slides the same way.",
+    "Give both links to Joseph for the submission and post them in the Chat.",
   ]),
-  "Practise explaining how a photo becomes a card (app.py → agent → cards) out loud": g("You can trace one photo from upload to card without notes.", [
-    "With the code open, follow one photo: `app.py` receives it → `Agent.decide()` → quality gate → model → `choose_action()` → `cards.py` builds the card → the logger writes a row.",
-    "Explain why REFER never shows a guess, and why the confidence shows as words, not a raw number.",
+
+  "Practise explaining how a photo becomes a card out loud": PRACTISE("how a photo becomes a card", [
+    "Walk through `app.py`: crop choice and photo in → quality check → model → decide() → card → log.",
+    "Explain why confidence is shown as a word and why every diagnosis says to confirm with an officer.",
+    "Show one card on the live app and explain each line on it.",
   ]),
 
   /* ---------------------------------------------------------------- Sadiq */
 
-  "Send Joseph your GitHub username so the hub can credit your work": g("Your GitHub username is in the hub, and you're a collaborator on the repo.", [
-    "Make a GitHub account if you don't have one.",
-    "Send your username to Joseph in the Chat. He adds it to the hub data and invites you to the repo.",
+  "Write the test plan and the decision-rule test cases (tests/test_decision.py)": g("`docs/test_plan.md` lists what will be tested, and `tests/test_decision.py` holds the decision-rule cases (marked xfail until decide() is written).", [
+    BRANCH("test-plan"),
+    "Write `docs/test_plan.md`: unit tests (quality, crop mask, decide, logger, cards), integration (photo in → card out), evaluation (test set once), field check.",
+    "Write the decision cases as pytest functions with fake inputs, e.g.: blurry photo → RETAKE; too dark → RETAKE; too bright → RETAKE; good photo, top probability above the threshold → DIAGNOSE; below the threshold → REFER; exactly at the threshold → DIAGNOSE; bad photo with a confident model → still RETAKE.",
+    "Mark them `@pytest.mark.xfail` until Joseph's decide() lands, so main stays green.",
+    OWN_COMMITS,
+    PR_LINE,
+  ], "Writing the tests first fixes what decide() must do before anyone writes it."),
+
+  "quality.py: blur (variance of the Laplacian) and brightness": g("`ananse/quality.py` returns whether a photo passes and why, using cut-offs from `config.json`.", [
+    BRANCH("quality-check"),
+    "Read the image with OpenCV or Pillow and convert to grey.",
+    "Blur: `cv2.Laplacian(grey, cv2.CV_64F).var()`; below `blur_min` → too blurry.",
+    "Brightness: the mean grey value; below `brightness_min` → too dark, above `brightness_max` → too bright.",
+    "Return a small result, e.g. `(ok, reason, blur, brightness)`.",
+    NO_HARDCODE,
+    "Add tests: a sharp synthetic image passes, a blurred one fails, an all-black one fails as too dark.",
+    PR_LINE,
   ]),
-  "Read every test in tests/ and what it checks": g("You can say in one line what each test checks.", [
-    "Open `tests/test_agent.py`, `tests/test_parts.py` and `tests/test_setup.py`.",
-    "For each test, write one line: input → expected result (compare with the roadmap's table in Phase 5).",
-    "Run them with names: `pytest -v`.",
+
+  "Tune the cut-offs on 100 hand-labelled images and save them in config.json": g("The cut-offs in `config.json` were chosen on 100 hand-labelled images, and the labels and results are saved in `results/`.", [
+    "Collect 100 images: mostly from the train split plus some deliberately bad phone photos (blurry, dark, bright). Never use test images.",
+    "Label each by eye: usable or not (and why). Save `results/quality_labels.csv`.",
+    "Compute blur and brightness for each and try cut-offs; pick the ones that reject most unusable photos while rejecting few usable ones.",
+    "Put the chosen values in `config.json` and record the hit rates in `results/quality_tuning.md`.",
+    PR_LINE,
   ]),
-  "Write one new test of your own (e.g. a photo exactly at blur_min)": g("Your new test is in `tests/`, passes, and is merged.", [
-    "Pick an edge case not yet tested, e.g. a photo whose blur score is exactly `blur_min`, or brightness exactly 40 or 220.",
-    "Write it in `tests/test_parts.py` using the existing fakes (no real model needed). Read the numbers from config, never hard-code them.",
-    "Run `pytest -v`: your test passes and so does everything else.",
-    "Commit and open your code PR with `Done: <task code>`.",
+
+  "Review every PR before it's merged (roadmap rule)": g("Every merged PR in the repo has your review on it.", [
+    "Turn on GitHub notifications for the repo (Watch → All activity).",
+    "For each PR: read every changed line, pull and run `pytest`, check numbers come from `config.json` and nothing touches the test split.",
+    "Approve, or ask for changes with a clear comment. Aim to review within a day.",
+    "Tick this at the end of the project, when every PR has your review.",
+  ], "Reviewing doesn't mean rewriting: point out the problem and let the author fix it."),
+
+  "Unit tests for decide() with fake inputs: the roadmap's 7 cases": g("All 7 decision cases in `tests/test_decision.py` pass against Joseph's decide(), with no xfail left.", [
+    "Pull main once decide() is merged; remove the xfail marks.",
+    "Run `pytest tests/test_decision.py -v` and check each case: the three RETAKE reasons, DIAGNOSE above the threshold, REFER below it, the exact-threshold case, and quality-before-confidence.",
+    "Read the threshold from `config.json` in the tests too, so they still pass when it is tuned.",
+    "If a case fails, report it to Joseph with the inputs; don't change the expected answer without agreeing.",
+    PR_LINE,
   ]),
-  "Hand-check 50 good and 50 degraded photos against the quality gate": g("You've run 100 photos through `quality.py` and posted how many it got right.", [
-    "Take 50 validation photos (from `data/splits.csv`, split = val) and make 50 bad copies: blur them and darken them (Pillow or OpenCV).",
-    "Run each through the quality check (`ananse/quality.py`) and count passes and fails.",
-    "Post the counts in the Chat and add them to your field-check notes. Don't change the cut-offs.",
-  ], "This is the roadmap's optional check (HANDBOOK_CHECKLIST: 'Sadiq hand-checks 50 good + 50 degraded')."),
-  "Run the field check with python evaluation/field_check.py": g("The field check ran on 30–50 photos and wrote `results/field_check.csv` and `results/tables/field_check.md`.", [
-    "Put the photos from Gladys in `field_photos/<crop>/<expected>/` (see the top of `evaluation/field_check.py`).",
-    "Run `.venv311\\Scripts\\python.exe evaluation/field_check.py` (it needs the real model).",
-    "Read the table: what was diagnosed, retaken, referred, and any UNSAFE result (a non-leaf diagnosed).",
+
+  "Unit and integration tests: all pass": g("`pytest` runs at least 5 automated tests (handbook), including one photo-in → card-out integration test, and they all pass on main.", [
+    BRANCH("tests"),
+    "Add the missing unit tests: crop mask, logger, cards, config loading.",
+    "Add an integration test: run a small sample image through the whole pipeline and check an action and a log row come out.",
+    "Optional: a GitHub Action that runs `pytest` on every PR.",
+    "Report the final count in the Chat (and for M4).",
+    PR_LINE,
   ]),
-  "Commit the field-check table (never the photos)": g("The field-check results are in a merged PR, with no photos.", [
-    "On a `code/` branch add `results/field_check.csv` and `results/tables/field_check.md` only.",
-    "Check `git status`: no `field_photos/` files staged.",
-    "Commit and open the PR.",
+
+  "Run the final test-set evaluation once (with Roland)": g("The frozen model was run once on the test split, together with Roland, and the predictions are in `results/`.", [
+    "Write `notebooks/05_eval.ipynb` beforehand and try it on the **validation** split so it works first time.",
+    "After tag `model-v1.0`, run it together with Roland on the test rows of `data/splits.csv`.",
+    "Save `results/test_predictions.csv` (path, true, predicted, confidence, action). Don't change anything afterwards.",
+  ], "Used once, after the freeze: that's what makes the score honest."),
+
+  "Metrics table, confusion matrix and precision–coverage curve on test": g("`results/` holds the test metrics table, the confusion matrix and the precision–coverage curve, all from the single test run.", [
+    "From `results/test_predictions.csv`, compute accuracy and macro-F1 over all cases, plus precision on DIAGNOSE cases, coverage (share diagnosed) and the referral and retake rates.",
+    "Compare with the baseline on the same test cases (a fair comparison).",
+    "Plot the normalised confusion matrix and the precision–coverage curve with matplotlib; save as PNG.",
+    "Write `results/metrics.md` with the table and the targets (macro-F1 ≥ 0.85, precision ≥ 0.90): met or not.",
+    PR_LINE,
   ]),
-  "Re-run python evaluation/make_tables.py and confirm the tables don't change": g("You re-ran the tables and `git status` shows no changes (or you reported the difference).", [
-    "On a clean main, run `python evaluation/make_tables.py`.",
-    "Run `git status` and `git diff results/tables`: nothing should change, which shows every table comes from the saved predictions.",
-    "Post the result in the Chat.",
-  ]),
-  "Review every PR before it's merged (roadmap rule)": g("Every PR merged in this milestone has your review.", [
-    "Watch the repo (**Watch → All activity**) so you're notified of new PRs.",
-    "Review each one with the checklist in **Review and merge a teammate's PR**, and approve or request changes.",
-  ]),
-  "Write report §5.6 (field check) in your own words": OWN_WORDS("§5.6 (field check)", "`results/tables/field_check.md`"),
-  "Rewrite report §5.2–5.3 (evaluation) and §5.7 (threats to validity) in your own words": OWN_WORDS("§5.2–5.3 and §5.7", "`results/summary.json`, `results/tables/confidence_intervals.csv`, `results/tables/threshold_tradeoff.csv`"),
-  "Practise viva Option B (the quality gate) and failure T1144 out loud": g("You can explain the quality gate and failure T1144 without notes.", [
-    "Read `docs/VIVA_GUIDE.md` Part 2 **Option B** and Part 3 **failure T1144**.",
-    "Explain aloud: variance of the Laplacian, why photos are shrunk to 512 px first, why blur_min is 5 (not 100), and why insect close-ups get RETAKE.",
+
+  "Field check: run 30–50 of the team's own leaf photos through the agent": g("Every field-check photo was run through the agent and `results/field_check.csv` records the action and whether it was right.", [
+    "Take the 30–50 photos you and Gladys took and run each through the same pipeline as the app (a small script or notebook).",
+    "Record: file, crop, what you believe it shows, the action, the label, confidence, and whether the result was right or a safe REFER/RETAKE.",
+    "Summarise: how many DIAGNOSE were right, how many were referred, how many asked for a retake.",
+    "Save to `results/field_check.csv` and `results/field_check.md`. No faces or locations in any photo.",
+    PR_LINE,
+  ], "Field photos differ from the dataset; an honest result here is valuable even if it's worse."),
+
+  "Write report §6: evaluation, metrics, confusion matrix, field check": SECTION("§6 Evaluation", [
+    "the protocol: frozen test set, used once, after the model freeze;",
+    "the metrics table vs the baseline and the targets, the confusion matrix and the precision–coverage curve;",
+    "the field check results;",
+    "the tests (how many, what they cover).",
+  ], "`results/metrics.md`, `results/field_check.md`"),
+
+  "Practise explaining the quality gate and one failure out loud": PRACTISE("the quality gate and one failure", [
+    "Open `ananse/quality.py` and explain the Laplacian variance and the brightness check, and where the cut-offs came from.",
+    "Explain why quality is checked before the model.",
+    "Show one real failure from the test set or the field check and explain what happened.",
   ]),
 };
 
 const FALLBACK = g("The task is finished and checked.", [
-  "Re-read the task and agree the details with any teammate it affects.",
-  "Do it on a branch in small commits, if it changes files.",
-  "Check the result, then push and include it in your next pull request.",
+  "Read the task and the roadmap section for your part.",
+  "Ask in the Chat if anything is unclear.",
+  "Do it, commit it in a PR if it changes files, and tick it here.",
 ]);
 
 export function guideFor(text: string): Guide {
@@ -427,57 +699,60 @@ export interface MilestoneGuide extends Guide { goal: string }
 
 export const MILESTONE_GUIDES: MilestoneGuide[] = [
   {
-    goal: "Everyone can work in the repo and knows exactly which part of ANANSE they own.",
+    goal: "Everyone can push to the team repo, and the data is downloaded, cleaned and split.",
     steps: [
-      "Joseph adds everyone as a collaborator and posts the rules and the Sunday check-in.",
-      "Everyone links their Git email, clones the repo, runs `pytest` and the app.",
-      "Everyone reads their own part (see “Your part” on your page) and posts questions in the Chat.",
-      "Everyone agrees: make your own commits, log AI help, never touch the frozen model, split or threshold.",
+      "Joseph creates the folder structure, README and requirements, and sets up the chat, Kaggle and the Sunday check-in.",
+      "Everyone accepts the invite, links their Git email and sets up Python 3.11 and Kaggle.",
+      "Gladys downloads CCMT, removes duplicates and commits `data/splits.csv` (with Roland).",
+      "Wendy wireframes the screens; Sadiq writes the test plan and the decision cases.",
     ],
     doneWhen: "Every M1 task is ticked.",
   },
   {
-    goal: "M3 (baseline and test set) is handed in by 17 Dec, and the team understands the baseline and the data.",
+    goal: "The baseline is trained, the test list is frozen and M3 is handed in by 17 Dec.",
     steps: [
-      "Roland re-runs the baseline and explains it; Gladys checks the licence, the split and spot-checks images.",
-      "Sadiq adds his first test; Wendy tests the live app on phones.",
-      "Joseph finishes and hands in the M3 document.",
+      "Roland trains the baseline and logs 5 failures; Gladys freezes the test list and writes the guidance cards.",
+      "Sadiq builds quality.py and tunes the cut-offs; Wendy builds the app skeleton with a fake predictor.",
+      "Joseph writes config.json and the decide() skeleton, and hands in M3.",
+      "Everyone opens their first code PR; Sadiq reviews them.",
     ],
     doneWhen: "M3 is handed in and every M2 task is ticked.",
   },
   {
-    goal: "Every claim is checked: notebooks reproduced, guidance checked, field check done, notebook 06 in.",
+    goal: "The model is fine-tuned, calibrated and frozen (model-v1.0, 27 Dec), and the agent passes its tests.",
     steps: [
-      "Roland reproduces notebooks 03–04 and writes a reproduction note.",
-      "Gladys checks every guidance card against its source; Gladys and Sadiq do the field check.",
-      "Joseph runs notebook 06 and rebuilds the tables; Wendy makes her interface improvement.",
-      "Open your PRs: Sadiq reviews, a teammate merges.",
+      "Roland fine-tunes, calibrates, picks the threshold on validation data, exports TFLite and tags model-v1.0.",
+      "Joseph builds the crop mask, decide() and the logger; Sadiq's decision tests pass.",
+      "Wendy finishes the result cards; Gladys writes report §2.",
+      "Everyone reviews and merges a teammate's PR.",
     ],
-    doneWhen: "Every M3 task is ticked.",
+    doneWhen: "model-v1.0 is tagged and every M3 task is ticked.",
   },
   {
-    goal: "M4 (prototype and revision) is handed in by 8 Jan.",
+    goal: "Real photo in, correct card out: the app is live, tests pass, the test set is evaluated once, and M4 is in by 8 Jan.",
     steps: [
-      "Everyone merges at least one teammate's PR.",
-      "Each owner writes their part of the M4 document; Joseph finalises and hands it in.",
+      "Joseph and Wendy wire the real model into the app; Wendy deploys it and tests it on phones.",
+      "Roland and Sadiq run the final test evaluation once; Sadiq makes the metrics and plots.",
+      "Gladys and Joseph check the guidance cards; Gladys and Sadiq take the field photos.",
+      "Joseph writes and hands in M4.",
     ],
     doneWhen: "M4 is handed in and every M4 task is ticked.",
   },
   {
-    goal: "The report, slides and demo video are ready, and every member's row in doc 07 is written by them.",
+    goal: "The field check and error analysis are done, every report section is drafted, and the slides and video are made.",
     steps: [
-      "Each owner rewrites their report sections in their own words and checks the numbers.",
-      "Everyone writes their own contribution row and logs AI help.",
-      "Everyone records their part of the demo; Wendy edits the video and makes the slides.",
-      "Everyone reads the whole report once.",
+      "Sadiq runs the field check; Gladys writes the error analysis.",
+      "Each owner writes their report section; Joseph drafts the full report.",
+      "Everyone writes their own contribution row and logs AI help, and records their demo part.",
+      "Wendy makes the slides and edits the video.",
     ],
     doneWhen: "Every M5 task is ticked.",
   },
   {
     goal: "Everything is submitted, and everyone defends their own part.",
     steps: [
-      "Joseph builds and submits all eight files; Wendy uploads the video and slides.",
-      "Everyone practises their viva option and does a mock viva.",
+      "Joseph leads the final edit and submits all eight files; Wendy uploads the video and slides.",
+      "Everyone practises explaining their part and does a mock viva.",
       "On the day, wake the live app early.",
     ],
     doneWhen: "Submitted, and everyone has done their viva.",

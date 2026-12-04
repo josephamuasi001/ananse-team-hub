@@ -1,8 +1,8 @@
 /**
- * Reads the ANANSE repo on GitHub and ticks tasks from real work, every few minutes:
+ * Reads the team's ANANSE repo on GitHub and ticks tasks from real work, every few minutes:
  *  - a merged PR whose title or description has a task code ("Done: JA-7KQ") ticks that task,
  *    but only if the task belongs to the PR's author;
- *  - "Open your code PR", "Open your writing PR", "Review and merge a teammate's PR" and
+ *  - "Open your first code PR", "Open your writing PR", the two "Review and merge" tasks and
  *    "Link your Git email" tick themselves;
  *  - a commit or PR counts as WRITING (fe) when every file it changes is under docs/, a *.md file
  *    or slides; otherwise it counts as CODE (be). Commit and merged-PR file lists are cached;
@@ -48,6 +48,8 @@ async function gh<T>(path: string): Promise<{ data: T; next: string | null }> {
   const res = await fetch(path.startsWith("http") ? path : API + path, {
     headers: { Authorization: `Bearer ${process.env.GITHUB_TOKEN}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "ananse-team-hub" },
   });
+  // A brand-new repo with no commits yet answers 409 on lists: treat it as empty, not as an error.
+  if (res.status === 409) return { data: [] as unknown as T, next: null };
   if (!res.ok) {
     const msg = res.status === 401 ? "the GitHub token is wrong or expired"
       : res.status === 404 ? "a repo wasn't found, or the token can't read it"
@@ -145,6 +147,7 @@ export async function syncGithub({ dryRun = false } = {}): Promise<SyncReport> {
     add(byText(m.slug, AUTO_TASKS.prCode), m.slug, firstPr.get(`${m.slug}:be`));
     add(byText(m.slug, AUTO_TASKS.prDocs), m.slug, firstPr.get(`${m.slug}:fe`));
     add(byText(m.slug, AUTO_TASKS.review), m.slug, reviews.get(m.slug)?.[0]);
+    add(byText(m.slug, AUTO_TASKS.review2), m.slug, reviews.get(m.slug)?.[1]);
   }
 
   for (const p of plan) {

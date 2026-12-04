@@ -23,8 +23,8 @@ export default function Team() {
       <AnnouncementStrip />
       <div className="hero">
         <div>
-          <h1>Who owns which part of ANANSE</h1>
-          <p className="lede">Our DCIT 313 project: an agent that takes one cassava or maize leaf photo and does exactly one of three things: <b>diagnose</b> with a sourced guidance card, ask the farmer to <b>retake</b> the photo, or <b>refer</b> them to an extension officer. Each of us owns one part from the roadmap, checks it, writes it up in our own words and defends it alone at the viva. Pick your name to see your part, your checklist with step-by-step guides, and what to study.</p>
+          <h1>Who builds which part of ANANSE</h1>
+          <p className="lede">Our DCIT 313 project: an agent that takes one cassava or maize leaf photo and does exactly one of three things: <b>diagnose</b> with a sourced guidance card, ask the farmer to <b>retake</b> the photo, or <b>refer</b> them to an extension officer. We build it from scratch as a team: each of us builds one part from the roadmap in our own commits, writes it up and defends it alone at the viva. Pick your name to see your part, your checklist with step-by-step guides, and what to study.</p>
           <div style={{ marginTop: 24 }}>
             <div className="big"><span id="allPct"><CountUp value={p} />%</span> <small>done</small></div>
             <Meter pct={p} style={{ marginTop: 12 }} />
@@ -58,7 +58,7 @@ export default function Team() {
         </div>
       </div>
       <div className="stack">
-        <div><h3 style={{ marginBottom: 10 }}>The agent loop: who owns each step</h3>
+        <div><h3 style={{ marginBottom: 10 }}>The agent loop: who builds each step</h3>
           <div className="loop">
             <div><b>Photo + crop</b><small>The farmer picks cassava or maize and takes one leaf photo</small><em>Wendy · app.py</em></div>
             <div><b>Quality gate</b><small>Too blurry, dark or bright? → RETAKE</small><em>Sadiq · quality.py</em></div>
@@ -66,11 +66,11 @@ export default function Team() {
             <div><b>Decision</b><small>Confident enough → DIAGNOSE, otherwise → REFER</small><em>Joseph · agent.py</em></div>
             <div><b>Card + log</b><small>Sourced guidance card, one log row, no personal data</small><em>Gladys · guidance.json</em></div>
           </div>
-          <p className="note">The data behind the model (CCMT, duplicates, the frozen split) is Gladys's; the tests, evaluation and field check are Sadiq's. Repo: <a href="https://github.com/josephamuasi001/Ananse-----" target="_blank" rel="noreferrer">github.com/josephamuasi001/Ananse-----</a> · Live app: <a href="https://ananse.onrender.com/" target="_blank" rel="noreferrer">ananse.onrender.com</a></p>
+          <p className="note">The data behind the model (CCMT, duplicates, the frozen split) is Gladys's; the tests, evaluation and field check are Sadiq's. Repo: <a href="https://github.com/DCIT313-AI-ANANSE/ananse" target="_blank" rel="noreferrer">github.com/DCIT313-AI-ANANSE/ananse</a></p>
         </div>
-        <div className="later"><b>Ground rules</b><p>No LLM in ANANSE. No invented advice, and no pesticide names or doses. The model (<code>model-v1.0</code>) is frozen and the test set has been used once: nobody retrains or re-tunes. Make your own commits and log any AI help. Write only what you really did.</p></div>
+        <div className="later"><b>Ground rules</b><p>No LLM in ANANSE. No invented advice, and no pesticide names or doses. Build your own part, one branch and one PR per task; Sadiq reviews every PR. Never tune on the test set: it is used once, after the model freeze (27 Dec). Make your own commits and log any AI help. Write only what you really did.</p></div>
       </div>
-      <Link className="cta" to="/how"><h3>How ANANSE works, with our real results</h3><span>The three actions · the agent loop · the numbers →</span></Link>
+      <Link className="cta" to="/how"><h3>How ANANSE works, and the targets we're building to</h3><span>The three actions · the agent loop · the targets →</span></Link>
     </div></section>
   );
 }

@@ -12,7 +12,7 @@ export default function Roadmap() {
   return (
     <section data-view="roadmap" className="band on"><div className="wrap">
       <h1>From now to the viva</h1>
-      <p className="lede">Six milestones, from owning your part to defending it. M3 is due on 17 December, M4 on 8 January, and the final package, demo and viva on 14–15 January (DCIT 313 handbook). The roadmap's original build plan (28 Nov) is done: the model is frozen and the test set has been used once, so what's left is checking, field-testing, writing and defending.</p>
+      <p className="lede">Six milestones, from an empty repo to the viva. M3 is due on 17 December, M4 on 8 January, and the final package, demo and viva on 14–15 January (DCIT 313 handbook). We build ANANSE from scratch in the team repo, following the roadmap (28 Nov): data and baseline first, the model frozen by 27 December, then integration, evaluation, writing and the viva.</p>
       {next ? (
         <div className="deadline" role="status">
           <span aria-hidden="true">⏳</span>

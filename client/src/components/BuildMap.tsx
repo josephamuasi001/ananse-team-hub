@@ -13,22 +13,22 @@ import { reducedMotion } from "../lib/motion";
  * (Git set-up, reviewing PRs, meetings) still move the member's spider but aren't parts.
  */
 const ALL = ["joseph", "roland", "gladys", "wendy", "sadiq"];
-const REPORT = /Rewrite report|M3 §3|M4 §|report §5\.6|M3_Baseline|M4_Prototype|contribution log|names, IDs|references open|guidance check:|mislabelled images in the datasheet/;
-const FINAL = /Submit all|submission files|Upload the demo|slides|demo video|Practise|mock viva|Defend your part|Hand in/;
+const REPORT = /report §|M3 document|M4 document|Draft the full report|Final report edit|datasheet|contribution log|training run|Wireframe|test plan/;
+const FINAL = /Hand in|Submit every file|Upload the demo|slides|demo video|Practise|mock viva|Defend your part/;
 const STOPS: { key: string; icon: string; name: string; what: string; parts: [string, RegExp][] }[] = [
   { key: "data", icon: "🗂️", name: "Data & split", what: "CCMT raw images, licence, duplicates, the frozen 70/15/15 split, spot-check",
-    parts: [["gladys", /notebook 01|LICENCE|splits\.csv yourself|Spot-check/]] },
-  { key: "model", icon: "🧠", name: "Model", what: "Baseline, fine-tuning, calibration, threshold, TFLite, reproduced",
-    parts: [["roland", /notebooks 02–04|notebook 02|notebooks 03–04|reproduction note|TFLite|baseline to the team/]] },
-  { key: "quality", icon: "🔍", name: "Quality gate", what: "Blur and brightness → RETAKE, and the tests",
-    parts: [["sadiq", /every test in tests|new test|good and 50 degraded/]] },
-  { key: "decide", icon: "⚖️", name: "Decision & log", what: "DIAGNOSE / RETAKE / REFER rules, the case log, notebook 06",
-    parts: [["joseph", /choose_action|notebook 06|evaluation tables with/]] },
-  { key: "app", icon: "📱", name: "App & cards", what: "The Gradio app, the three cards, tested on phones",
-    parts: [["wendy", /app\.py and ananse|live app on two phones|three screens|improvement to the interface|screenshots/]] },
-  { key: "field", icon: "🌱", name: "Guidance & field check", what: "Cards checked against sources, 30–50 own photos",
-    parts: [["gladys", /source link in guidance|field-check photos/], ["sadiq", /Run the field check|field-check table|make_tables/]] },
-  { key: "report", icon: "📝", name: "Report & documents", what: "M3, M4, each section in its owner's words, doc 07",
+    parts: [["gladys", /CCMT|cassava and maize only|near-duplicates|70\/15\/15|two splits|Spot-check/], ["roland", /duplicates and the split/]] },
+  { key: "model", icon: "🧠", name: "Model", what: "Baseline, fine-tuning, calibration, threshold, TFLite, model-v1.0",
+    parts: [["roland", /Baseline:|baseline's validation|baseline failures|Fine-tune|Temperature scaling|TFLite|Freeze the model/]] },
+  { key: "quality", icon: "🔍", name: "Quality gate & tests", what: "Blur and brightness → RETAKE, and the pytest tests",
+    parts: [["sadiq", /quality\.py|Tune the cut-offs|Unit tests for decide|Unit and integration|Review every PR/]] },
+  { key: "decide", icon: "⚖️", name: "Decision & log", what: "config.json, the crop mask, DIAGNOSE / RETAKE / REFER, the case log",
+    parts: [["joseph", /folder structure|config\.json|Action class|Crop mask|Decision function|Case logger/]] },
+  { key: "app", icon: "📱", name: "App & cards", what: "The Gradio app, the three cards, wired to the real agent, live on phones",
+    parts: [["wendy", /Gradio|three card types|Result cards|High \/ Medium|Wire the real model|Deploy the app|screenshots/], ["joseph", /Wire the real model/]] },
+  { key: "field", icon: "🌱", name: "Guidance & evaluation", what: "12 cited guidance cards, the single test run, 30–50 own photos, error analysis",
+    parts: [["gladys", /guidance card|field-check photos|Error analysis/], ["roland", /final test-set/], ["sadiq", /final test-set|Metrics table|Field check:/]] },
+  { key: "report", icon: "📝", name: "Report & documents", what: "M3, M4, each report section in its owner's words, doc 07",
     parts: ALL.map(slug => [slug, REPORT] as [string, RegExp]) },
   { key: "final", icon: "🎓", name: "Submitted & defended", what: "Slides, demo video, eight files, everyone's viva",
     parts: ALL.map(slug => [slug, FINAL] as [string, RegExp]) },
@@ -74,7 +74,7 @@ export default function BuildMap() {
     <div className="build">
       <div className="build-head">
         <span className="livepill"><i aria-hidden="true" /> Live</span>
-        <b>ANANSE is {appPct}% owned by the team</b>
+        <b>ANANSE is {appPct}% built</b>
         <span className="build-bar" aria-hidden="true"><span style={{ width: appPct + "%" }} /></span>
         <span className="note" style={{ margin: 0 }}>{partsDone} of {partsTotal} parts done · moves as soon as anyone ticks a task</span>
       </div>

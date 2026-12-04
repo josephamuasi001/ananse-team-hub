@@ -11,7 +11,7 @@ export function targets(due: string[]): string[] {
 }
 
 /** The next handbook deadline from today, for the countdown on the Roadmap page. */
-export const DEADLINES: [string, string][] = [["M3: baseline & test set","2026-12-17T23:59:00Z"],["M4: prototype & revision","2027-01-08T23:59:00Z"],["Final package, demo & viva","2027-01-14T08:00:00Z"]];
+export const DEADLINES: [string, string][] = [["M3: baseline & test set","2026-12-17T23:59:00Z"],["Model freeze (model-v1.0)","2026-12-27T23:59:00Z"],["M4: prototype & revision","2027-01-08T23:59:00Z"],["Final package, demo & viva","2027-01-14T08:00:00Z"]];
 export function nextDeadline(now = Date.now()): { name: string; days: number; date: Date } | null {
   for (const [name, iso] of DEADLINES) {
     const date = new Date(iso);
@@ -43,7 +43,7 @@ export function gitPct(g: GitCounts, GT: GitTargets) {
 export const first = (m: Pick<Member, "name">) => m.name.split(" ")[0];
 
 /** Roadmap rows that are grouped into one line with a circle per member. */
-export const GROUPED = /Link your Git email|Clone the repo|Review and merge a teammate|Open your code PR|Open your writing PR|Write your own row|Read the whole report|Record your part of the demo|mock viva|Defend your part/;
+export const GROUPED = /Link your Git email|Accept the repo invite|Review and merge a|Open your first code PR|Open your writing PR|Write your own row|Read the whole report|Record your part of the demo|mock viva|Defend your part/;
 
 export type RoadRow = { group: string; items: Item[] } | { item: Item };
 export function groupWeek(list: Item[]): RoadRow[] {

@@ -21,18 +21,18 @@ export default function Requirements() {
             <div className="scroll"><table className="tbl"><thead><tr><th>Part</th><th>What it does</th><th>Owner</th></tr></thead><tbody id="models">
               {modelsTable.map(x => <tr key={x[0]}><td><code>{x[0]}</code></td><td>{x[1]}</td><td><Link to={"/" + x[2]}>{name(x[2])}</Link></td></tr>)}
             </tbody></table></div>
-            <p className="note">Planned roles come from the team roadmap (28 Nov 2026). In the viva, each of us is examined on our own part.</p></div>
+            <p className="note">Planned roles come from the team roadmap (28 Nov 2026). Each of us builds our own part in the team repo and is examined on it alone at the viva.</p></div>
         </div>
         <div style={{ display: "grid", gap: 20, alignContent: "start" }}>
           <div className="box"><h3>Repo rules for every member</h3>
             <ul className="plain">
-              <li>Work on a branch, never on <code>main</code>: <code>code/&lt;task&gt;-&lt;your-name&gt;</code> for code, <code>docs/&lt;task&gt;-&lt;your-name&gt;</code> for writing. Pull the latest main before you start.</li>
+              <li>One branch per task, never work on <code>main</code>: use the branch names on your page (e.g. <code>quality-check</code>, <code>agent-logic</code>), or <code>docs/&lt;task&gt;-&lt;your-name&gt;</code> for writing. Pull the latest main before you start.</li>
               <li><b>Make every commit yourself, from your own GitHub account.</b> AI help is allowed, but log it in <code>ai_use_log.md</code> and never submit what you can't explain. Never let an AI tool commit, push, open or merge PRs for you.</li>
               <li>Every PR is reviewed by Sadiq (roadmap rule) and merged by a teammate. <b>Never merge your own PR.</b></li>
-              <li>Open at least <b>{GT.pro}</b> pull requests (one code, one writing) and merge at least <b>{GT.prr}</b> teammate's PR.</li>
+              <li>Open at least <b>{GT.pro}</b> pull requests (code and writing) and merge at least <b>{GT.prr}</b> teammates' PRs.</li>
               <li>Make at least <b>{GT.total}</b> real commits, at least <b>{GT.be}</b> of code and <b>{GT.fe}</b> of writing. A commit counts as writing when it only changes <code>docs/</code>, <code>*.md</code> or slides.</li>
-              <li><b>Frozen:</b> never change <code>models/</code>, <code>data/splits.csv</code>, <code>models/threshold.json</code> or the numbers in <code>config.json</code>. Never tune anything on the test set.</li>
-              <li>Numbers live in <code>config.json</code>, never in code. Seed 42 everywhere. No photos of people, no personal data, no pesticide names or doses.</li>
+              <li><b>The test set is sacred:</b> once Gladys freezes <code>data/splits.csv</code>, nobody changes it. Train and tune on train and validation only. The model is frozen as <code>model-v1.0</code> by 27 Dec, and only then is the test set used, once.</li>
+              <li>Build your own part from scratch: no copying code or text from other projects or old repos. Numbers live in <code>config.json</code>, never in code. Seed 42 everywhere. No photos of people, no personal data, no pesticide names or doses.</li>
               <li>Link your Git email to your GitHub account, or your commits won't be credited.</li>
             </ul>
             <div id="gitTeam" className="gteam">
