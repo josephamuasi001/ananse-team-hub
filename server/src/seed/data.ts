@@ -31,12 +31,31 @@ export const V: Record<string, StudyItem> = {
   git:{t:"Git and GitHub for Beginners – Crash Course",m:"freeCodeCamp · 1 h 8 min",u:"https://www.youtube.com/watch?v=RGOj5yH7evk"},
 };
 /**
- * Fixed videos for study topics (checked to exist, be embeddable and have this length).
- * Every other topic is a YouTube search: the owner picks one real video in the hub, and the hub
- * checks with YouTube that it exists and can play.
+ * The set video for each study topic (checked to exist, be embeddable and have this length).
+ * A topic missing from this list falls back to a YouTube search: the owner picks one real video
+ * in the hub, and the hub checks with YouTube that it exists and can play.
  */
 const FIXED: Record<string, Omit<StudyItem, "why">> = {
   "Reviewing and merging a pull request on GitHub": {t:"How to Review a Pull Request in GitHub the RIGHT Way",m:"CoderDave · 4 min",u:"https://www.youtube.com/watch?v=lSnbOtw4izI"},
+  "Python classes and dataclasses": {t:"Python dataclasses will save you HOURS, also featuring attrs",m:"mCoding · 9 min",u:"https://www.youtube.com/watch?v=vBH6GRJ1REM"},
+  "Intelligent agents and PEAS": {t:"Agent | PEAS in Artificial Intelligence | Task Environment in AI",m:"Prof. Pradnya Mhatre · 5 min",u:"https://www.youtube.com/watch?v=jUC8JxmRnQw"},
+  "Writing CSV files in Python": {t:"Python Tutorial: CSV Module – How to Read, Parse, and Write CSV Files",m:"Corey Schafer · 16 min",u:"https://www.youtube.com/watch?v=q5uM4VKywbA"},
+  "Writing a research report": {t:"How to Write Your Results and Discussion Section for a research article",m:"Science Grad School Coach · 9 min",u:"https://www.youtube.com/watch?v=eGfwE4ZuxmQ"},
+  "Transfer learning with MobileNetV2 in Keras": {t:"Transfer Learning | Deep Learning Tutorial 27 (Tensorflow, Keras & Python)",m:"codebasics · 26 min",u:"https://www.youtube.com/watch?v=LsdxvjLWkIY"},
+  "Fine-tuning a pretrained CNN": {t:"Build a Fine-Tuned Neural Network with TensorFlow's Keras API",m:"deeplizard · 12 min",u:"https://www.youtube.com/watch?v=3ou0KYtDlOI"},
+  "Model calibration and temperature scaling": {t:"Probability Calibration : Data Science Concepts",m:"ritvikmath · 10 min",u:"https://www.youtube.com/watch?v=AunotauS5yI"},
+  "Converting a Keras model to TensorFlow Lite": {t:"How to convert your ML model to TensorFlow Lite (TensorFlow Tip of the Week)",m:"TensorFlow · 3 min",u:"https://www.youtube.com/watch?v=MZx1fhbL2q4"},
+  "pandas for beginners": {t:"Learn Pandas in 30 Minutes – Python Pandas Tutorial",m:"Tech With Tim · 31 min",u:"https://www.youtube.com/watch?v=EXIgjIBu4EU"},
+  "Data leakage and train/test splits": {t:"What is Data Leakage In Machine Learning?",m:"Krish Naik · 11 min",u:"https://www.youtube.com/watch?v=n9jz7G68pVg"},
+  "Perceptual hashing for duplicate images": {t:"Perceptual Hashing To Compare Images Explained",m:"Cryptography for Everybody · 17 min",u:"https://www.youtube.com/watch?v=IJ-QjDCaz-o"},
+  "Writing a literature review": {t:"How To Write A Literature Review From Start To Finish (Full Tutorial)",m:"Academic English Now · 12 min",u:"https://www.youtube.com/watch?v=bhXA0emLH-k"},
+  "Gradio for beginners": {t:"Gradio Crash Course – Fastest way to build & share Machine Learning apps",m:"AssemblyAI · 14 min",u:"https://www.youtube.com/watch?v=eE7CamOE-PA"},
+  "Deploying a Python web app on Render": {t:"Deploy Your Python API to Render Cloud in 5 Mins | Free & Easy!",m:"pixegami · 12 min",u:"https://www.youtube.com/watch?v=tLd5GsixfU4"},
+  "Screen recording and editing a demo video": {t:"How to Record Your Computer Screen and Make AMAZING Videos with Microsoft's Clipchamp",m:"Teacher's Tech · 11 min",u:"https://www.youtube.com/watch?v=22ZUGZ5tbmA"},
+  "Designing clear presentation slides": {t:"The Do's and Don'ts of Effective Presentation Slides",m:"Carl Kwan · 4 min",u:"https://www.youtube.com/watch?v=tEF2vNP3S9A"},
+  "pytest for beginners": {t:"Please Learn How To Write Tests in Python… • Pytest Tutorial",m:"Tech With Tim · 33 min",u:"https://www.youtube.com/watch?v=EgpLj86ZHFQ"},
+  "Blur detection with OpenCV (Laplacian variance)": {t:"Detect when an image is Blurry – Opencv with Python",m:"Pysource · 12 min",u:"https://www.youtube.com/watch?v=5YP7OoMhXbM"},
+  "Precision, recall, F1 and the confusion matrix": {t:"Precision, Recall, F1 score, True Positive | Deep Learning Tutorial 19",m:"codebasics · 12 min",u:"https://www.youtube.com/watch?v=2osIZ-dSPGE"},
 };
 const s = (t: string, q: string, why: string): StudyItem => FIXED[t] ? { ...FIXED[t], why } : ({t,m:why,u:S(q),search:true});
 const v = (k: string, why: string): StudyItem => Object.assign({},V[k],{why});
