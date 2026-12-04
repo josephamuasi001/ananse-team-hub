@@ -954,3 +954,11 @@ nav.views a.chatlink{position:relative}
 .meet.mini .askprompt{position:static;transform:none;margin:0 10px 8px;animation:none}
 @media(max-width:520px){.meet.mini{right:12px;left:12px;bottom:12px;width:auto}.mini-view{height:130px}}
 @media print{.meet.mini{display:none}}
+
+/* Meeting roles: host and co-hosts can mute people. */
+.ptag{display:inline-block;margin-left:6px;padding:0 7px;border-radius:99px;font:800 11px/18px "Nunito Sans";vertical-align:1px;background:#3a2f12;color:#f5c23a}
+.ptag.cohost{background:#1d3a2a;color:#7fe0ab}
+.prole{margin:8px 16px 4px;color:#6b5f56;font-size:13px}
+.askall{display:flex;gap:8px;flex-wrap:wrap}
+.proles{display:flex;gap:12px;margin-top:2px}
+.proles .linkbtn{font-size:12px}

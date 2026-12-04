@@ -76,6 +76,9 @@ export class MeetingClient {
   recorders: string[] = [];
   unread = 0;
   chatOpen = false;
+  /** The host (whoever opened the room, or whom it was handed to) and the co-hosts they picked: both can mute others. */
+  host = "";
+  cohosts = new Set<string>();
   state: MediaState;
   mic: MediaStreamTrack | null;
   cam: MediaStreamTrack | null;
@@ -125,6 +128,15 @@ export class MeetingClient {
   getVersion = () => this.version;
   private changed() { this.version++; this.listeners.forEach(f => f()); }
   private toast(text: string) { this.onEvent({ type: "toast", text }); }
+
+  /* ---------- roles ---------- */
+  get isHost() { return !!this.selfId && this.host === this.selfId; }
+  /** Can you mute other people? (host or co-host) */
+  get canMute() { return this.isHost || this.cohosts.has(this.selfId); }
+  /** Can you mute this person? Co-hosts can't mute the host. */
+  canMutePeer(id: string) { return this.canMute && id !== this.selfId && (this.isHost || id !== this.host); }
+  roleOf(id: string): "host" | "cohost" | null { return id === this.host ? "host" : this.cohosts.has(id) ? "cohost" : null; }
+  private nameOf(id: string) { return id === this.selfId ? "You" : this.peers.get(id)?.name ?? "Someone"; }
 
   /* ---------- socket events ---------- */
   private wire() {
@@ -176,6 +188,26 @@ export class MeetingClient {
     });
     s.on("reaction", (r: { from: string; name: string; emoji: string }) => this.onEvent({ type: "reaction", ...r }));
     s.on("ask-unmute", ({ name }: { name: string }) => { if (!this.state.mic) this.onEvent({ type: "askUnmute", name }); });
+    // The host or a co-host muted you. Only you can unmute yourself again.
+    s.on("force-mute", ({ by }: { by: string }) => {
+      if (this.mic) this.mic.enabled = false;
+      const was = this.state.mic;
+      this.state.mic = false;
+      if (was) this.toast(`🔇 ${by} muted you. Unmute when you want to speak.`);
+      this.sendState();
+    });
+    s.on("roles", ({ host, cohosts, change }: { host: string; cohosts: string[]; change?: { type: "host" | "cohost" | "uncohost"; id: string; by: string | null } }) => {
+      this.host = host;
+      this.cohosts = new Set(cohosts);
+      if (change) {
+        const me = change.id === this.selfId;
+        const who = this.nameOf(change.id);
+        if (change.type === "host") this.toast(me ? "👑 You're now the host: you can mute people and pick co-hosts." : `👑 ${who} is now the host`);
+        else if (change.type === "cohost") this.toast(me ? `${change.by} made you a co-host: you can mute people.` : `${who} is now a co-host`);
+        else if (me) this.toast(`${change.by} removed you as co-host`);
+      }
+      this.changed();
+    });
     s.on("recording", ({ recorders, by, on }: { recorders: string[]; by?: string; on?: boolean }) => {
       this.recorders = recorders;
       if (by) this.toast(on ? `⏺ ${by} started recording this meeting` : `${by} stopped recording`);
@@ -185,13 +217,15 @@ export class MeetingClient {
 
   private join() {
     this.resetConnections();
-    this.socket.emit("join", { room: this.room, state: this.state }, (res: { error?: string; self?: PeerInfo; peers?: PeerInfo[]; chat?: ChatMessage[]; recorders?: string[]; iceServers?: RTCIceServer[] }) => {
+    this.socket.emit("join", { room: this.room, state: this.state }, (res: { error?: string; self?: PeerInfo; peers?: PeerInfo[]; chat?: ChatMessage[]; recorders?: string[]; host?: string; cohosts?: string[]; iceServers?: RTCIceServer[] }) => {
       if (res.error || !res.self) { this.status = "error"; this.error = res.error || "Couldn't join the meeting."; this.changed(); return; }
       this.selfId = res.self.id;
       this.iceServers = res.iceServers ?? [];
       this.hasRelay = this.iceServers.some(s => !!s.username);
       this.chat = res.chat ?? [];
       this.recorders = res.recorders ?? [];
+      this.host = res.host ?? "";
+      this.cohosts = new Set(res.cohosts ?? []);
       this.peers.clear();
       for (const p of res.peers ?? []) this.peers.set(p.id, { ...p, stream: new MediaStream(), conn: "new" });
       this.status = "joined";
@@ -429,6 +463,12 @@ export class MeetingClient {
   react(emoji: string) { this.socket.emit("reaction", { emoji }); }
   /** Ask one person (by id) or everyone to unmute: they get a prompt with an Unmute button. */
   askUnmute(to: string | "all") { this.socket.emit("ask-unmute", { to }); }
+  /** Host and co-hosts: mute one person (by id) or everyone else. */
+  mute(to: string | "all") { this.socket.emit("mute", { to }); }
+  /** Host only: make someone a co-host (they can mute people too), or take it away. */
+  setCohost(id: string, on: boolean) { this.socket.emit("set-cohost", { id, on }); }
+  /** Host only: hand the host role to someone else (you stay a co-host). */
+  makeHost(id: string) { this.socket.emit("make-host", { id }); }
   sendChat(text: string) { if (text.trim()) this.socket.emit("chat", { text }); }
   setChatOpen(open: boolean) { this.chatOpen = open; if (open) this.unread = 0; this.changed(); }
   setRecording(on: boolean) { this.socket.emit("recording", { on }); }

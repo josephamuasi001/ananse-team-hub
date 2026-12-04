@@ -118,16 +118,21 @@ Video meetings use Socket.IO at `/socket.io` on the same server. Audio and video
 
 | Direction | Event | Payload | What it does |
 |---|---|---|---|
-| client → server | `join` | `{ room, state: { mic, cam } }`, with an ack callback | Joins a room (max 12 people). The ack returns `{ self, peers, chat, recorders, iceServers }` or `{ error }` |
+| client → server | `join` | `{ room, state: { mic, cam } }`, with an ack callback | Joins a room (max 12 people). The ack returns `{ self, peers, chat, recorders, host, cohosts, iceServers }` or `{ error }`. Whoever opens an empty room becomes its host |
 | client → server | `signal` | `{ to, data: { sdp } or { candidate } }` | Relays a WebRTC offer, answer or ICE candidate to one person |
 | client → server | `state` | `{ mic, cam, hand, sharing }` | Updates your mic, camera, hand and screen-share state |
 | client → server | `lower-hand` | `{ id }` | Lowers someone's raised hand |
+| client → server | `mute` | `{ to: id or "all" }` | **Host or co-host only.** Mutes one person, or everyone else. Co-hosts can't mute the host. Nobody can unmute someone else |
+| client → server | `set-cohost` | `{ id, on }` | **Host only.** Makes someone a co-host (they can mute people too), or removes it |
+| client → server | `make-host` | `{ id }` | **Host only.** Hands the host role to someone; the old host stays a co-host |
 | client → server | `chat` | `{ text }` (up to 1000 characters) | Sends a chat message to the room (the last 200 are kept while the room is open) |
 | client → server | `reaction` | `{ emoji }`, one of 👍 👏 😂 ❤️ 🎉 😮 | Shows a reaction on your tile |
 | client → server | `recording` | `{ on }` | Tells everyone you started or stopped recording |
 | client → server | `leave` | none | Leaves the room (closing the tab also leaves it) |
 | server → client | `peer-joined` / `peer-left` | participant / `{ id }` | Someone joined or left |
 | server → client | `peer-state` | `{ id, state, loweredBy? }` | Someone's mic, camera, hand or sharing state changed |
+| server → client | `force-mute` | `{ by }` | The host or a co-host muted you; your browser turns your mic off |
+| server → client | `roles` | `{ host, cohosts, change? }` | The host or co-hosts changed. If the host leaves, the longest-present co-host (else team member, else guest) takes over; the team member who opened the room gets it back on rejoining |
 | server → client | `signal`, `chat`, `reaction`, `recording` | as above, with `from` | Relayed to the room |
 
 Recording happens in the recorder's own browser (canvas + `MediaRecorder`) and downloads as a `.webm` video. Nothing is uploaded.

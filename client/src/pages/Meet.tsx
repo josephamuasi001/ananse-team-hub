@@ -258,7 +258,7 @@ interface TileProps {
   id: string; stream: MediaStream | null; self?: boolean; showVideo: boolean; mirror?: boolean;
   name: string; initials: string; mic: boolean; hand: boolean; sharing: boolean; conn?: string; member?: string;
   big?: boolean; reaction?: { emoji: string; key: number }; onVideo: (id: string, v: HTMLVideoElement | null) => void; blocked?: boolean;
-  level?: number;
+  level?: number; host?: boolean;
 }
 
 function Tile(p: TileProps) {
@@ -277,7 +277,7 @@ function Tile(p: TileProps) {
     <div className={"mtile" + (p.big ? " mbig" : "") + (p.level ? " speaking" : "")} data-peer={p.id}>
       <video ref={ref} autoPlay playsInline className={(p.mirror ? "mirror " : "") + (p.showVideo ? "" : "off")} />
       {!p.showVideo ? <div className="mav"><Avatar slug={p.member} fallback={p.initials} className="mavc" /></div> : null}
-      <div className="mname">{p.mic ? <Bars level={p.level ?? 0} /> : <span aria-label="Muted" title="Muted">🔇 </span>}{p.name}{p.self && !p.big ? " (you)" : ""}</div>
+      <div className="mname">{p.mic ? <Bars level={p.level ?? 0} /> : <span aria-label="Muted" title="Muted">🔇 </span>}{p.host ? <span title="Host" aria-label="Host">👑 </span> : null}{p.name}{p.self && !p.big ? " (you)" : ""}</div>
       {p.hand ? <div className="mhand" title="Hand raised" aria-label="Hand raised">✋</div> : null}
       {p.sharing && !p.big ? <div className="mshare">Sharing screen</div> : null}
       {connecting ? <div className={"mconn" + (p.blocked ? " bad" : "")}>{p.blocked ? "Can't connect: a network is blocking the call" : p.conn === "failed" || p.conn === "disconnected" ? "Reconnecting…" : "Connecting…"}</div> : null}
@@ -395,6 +395,8 @@ function Room({ client, room, me, mini, onEnd }: { client: MeetingClient; room: 
   const galleryPeers = peers.filter(p => p !== sharer);
   const levels = useCallLevels(client);
   const mutedPeers = peers.filter(p => !p.mic);
+  const mutablePeers = peers.filter(p => p.mic && client.canMutePeer(p.id));
+  const say = (text: string) => { const id = Date.now() + Math.random(); setToasts(t => [...t.slice(-3), { id, text }]); setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 4500); };
 
   // Who the small window shows: a screen being shared, else the last person who spoke, else someone on camera.
   const lastSpeaker = useRef<string | null>(null);
@@ -502,9 +504,9 @@ function Room({ client, room, me, mini, onEnd }: { client: MeetingClient; room: 
             </div>
           ) : null}
           <div className={"gallery n" + Math.min(count, 9)}>
-            <Tile {...self} reaction={reactions.self} onVideo={onVideo} level={levels.self} />
+            <Tile {...self} reaction={reactions.self} onVideo={onVideo} level={levels.self} host={client.isHost} />
             {galleryPeers.map(p => (
-              <Tile key={p.id} id={p.id} stream={p.stream} showVideo={p.cam || p.sharing} name={p.name} initials={p.initials} member={p.member} mic={p.mic} hand={p.hand} sharing={p.sharing} conn={p.conn} blocked={p.blocked} reaction={reactions[p.id]} onVideo={onVideo} level={levels[p.id]} />
+              <Tile key={p.id} id={p.id} stream={p.stream} showVideo={p.cam || p.sharing} name={p.name} initials={p.initials} member={p.member} mic={p.mic} hand={p.hand} sharing={p.sharing} conn={p.conn} blocked={p.blocked} reaction={reactions[p.id]} onVideo={onVideo} level={levels[p.id]} host={p.id === client.host} />
             ))}
           </div>
         </div>
@@ -512,16 +514,34 @@ function Room({ client, room, me, mini, onEnd }: { client: MeetingClient; room: 
         {panel && !mini ? (
           <aside className="mpanel" aria-label={panel === "chat" ? "Chat" : "Participants"}>
             <div className="mp-head"><h3>{panel === "chat" ? "Chat" : `People (${count})`}</h3><button type="button" className="eb-x" aria-label="Close panel" onClick={() => setPanel(null)}>×</button></div>
-            {panel === "people" && mutedPeers.length ? (
-              <div className="askall"><button type="button" className="btn sm ghost" onClick={() => { client.askUnmute("all"); setToasts(t => [...t, { id: Date.now(), text: "Asked everyone who's muted to unmute" }]); }}>🎙 Ask everyone to unmute</button></div>
+            {panel === "people" && (mutedPeers.length || mutablePeers.length) ? (
+              <div className="askall">
+                {mutablePeers.length ? <button type="button" className="btn sm" onClick={() => { client.mute("all"); say(`Muted ${mutablePeers.length === 1 ? mutablePeers[0].name : "everyone"}`); }}>🔇 Mute everyone</button> : null}
+                {mutedPeers.length ? <button type="button" className="btn sm ghost" onClick={() => { client.askUnmute("all"); say("Asked everyone who's muted to unmute"); }}>🎙 Ask everyone to unmute</button> : null}
+              </div>
             ) : null}
+            {panel === "people" ? <p className="note prole">{client.isHost ? "👑 You're the host: you can mute people and make others co-hosts, who can mute people too." : client.canMute ? "You're a co-host: you can mute people." : `👑 ${peers.find(p => p.id === client.host)?.name ?? "The host"} is the host. The host and co-hosts can mute people.`}</p> : null}
             {panel === "chat" ? <Chat client={client} /> : (
               <ul className="plist">
-                <li><Avatar slug={user?.member} fallback={self.initials} className="pav" /><span>You</span><span className="picons">{s.hand ? "✋ " : ""}{s.mic ? "🎙" : "🔇"} {s.cam ? "📷" : ""}{s.sharing ? " 🖥" : ""}</span></li>
-                {peers.map(p => (
-                  <li key={p.id}><Avatar slug={p.member} fallback={p.initials} className="pav" /><span>{p.name}<small className="pvia">{p.conn === "connected" ? (p.via === "relay" ? "connected via relay" : p.via === "direct" ? "connected directly" : "connected") : p.blocked ? "can't connect" : "connecting…"}</small></span>
-                    <span className="picons">{p.hand ? <button type="button" className="linkbtn" onClick={() => client.lowerHand(p.id)}>Lower ✋</button> : null}{!p.mic ? <button type="button" className="linkbtn" onClick={() => { client.askUnmute(p.id); setToasts(t => [...t, { id: Date.now(), text: `Asked ${p.name} to unmute` }]); }}>Ask to unmute</button> : null} {p.mic ? <Bars level={levels[p.id] ?? 0} /> : "🔇"} {p.cam ? "📷" : ""}{p.sharing ? " 🖥" : ""}</span></li>
-                ))}
+                <li><Avatar slug={user?.member} fallback={self.initials} className="pav" /><span>You<RoleTag role={client.roleOf(client.selfId)} /></span><span className="picons">{s.hand ? "✋ " : ""}{s.mic ? "🎙" : "🔇"} {s.cam ? "📷" : ""}{s.sharing ? " 🖥" : ""}</span></li>
+                {peers.map(p => {
+                  const role = client.roleOf(p.id);
+                  return (
+                    <li key={p.id}><Avatar slug={p.member} fallback={p.initials} className="pav" /><span>{p.name}<RoleTag role={role} /><small className="pvia">{p.conn === "connected" ? (p.via === "relay" ? "connected via relay" : p.via === "direct" ? "connected directly" : "connected") : p.blocked ? "can't connect" : "connecting…"}</small>
+                      {client.isHost ? (
+                        <small className="proles">
+                          <button type="button" className="linkbtn" onClick={() => { client.setCohost(p.id, role !== "cohost"); }}>{role === "cohost" ? "Remove co-host" : "Make co-host"}</button>
+                          <button type="button" className="linkbtn" onClick={() => { if (confirm(`Make ${p.name} the host? You'll stay a co-host.`)) client.makeHost(p.id); }}>Make host</button>
+                        </small>
+                      ) : null}</span>
+                      <span className="picons">
+                        {p.hand ? <button type="button" className="linkbtn" onClick={() => client.lowerHand(p.id)}>Lower ✋</button> : null}
+                        {p.mic && client.canMutePeer(p.id) ? <button type="button" className="linkbtn" onClick={() => { client.mute(p.id); say(`Muted ${p.name}`); }}>Mute</button> : null}
+                        {!p.mic ? <button type="button" className="linkbtn" onClick={() => { client.askUnmute(p.id); say(`Asked ${p.name} to unmute`); }}>Ask to unmute</button> : null}
+                        {" "}{p.mic ? <Bars level={levels[p.id] ?? 0} /> : "🔇"} {p.cam ? "📷" : ""}{p.sharing ? " 🖥" : ""}
+                      </span></li>
+                  );
+                })}
               </ul>
             )}
           </aside>
@@ -554,6 +574,10 @@ function Room({ client, room, me, mini, onEnd }: { client: MeetingClient; room: 
       <div className="toasts" aria-live="polite">{toasts.map(t => <div className="toast" key={t.id}>{t.text}</div>)}</div>
     </div>
   );
+}
+
+function RoleTag({ role }: { role: "host" | "cohost" | null }) {
+  return role ? <b className={"ptag " + role}>{role === "host" ? "👑 Host" : "Co-host"}</b> : null;
 }
 
 function CtlBtn({ on, icon, label, onClick, badge, badgeQuiet, off, accent }: { on: boolean; icon: string; label: string; onClick: () => void; badge?: number; badgeQuiet?: boolean; off?: boolean; accent?: boolean }) {

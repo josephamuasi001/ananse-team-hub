@@ -6,7 +6,8 @@
  *  - checks who you are (same JWT as the API),
  *  - tells each person who else is in the room,
  *  - relays the WebRTC offer/answer/ICE messages between two people,
- *  - shares mic/camera/hand/screen-share state, chat, reactions and "recording" notices.
+ *  - shares mic/camera/hand/screen-share state, chat, reactions and "recording" notices,
+ *  - keeps track of the host (whoever opened the room) and co-hosts, who can mute others.
  */
 import type { Server as HttpServer } from "node:http";
 import { randomUUID } from "node:crypto";
@@ -23,7 +24,22 @@ const REACTIONS = ["👍", "👏", "😂", "❤️", "🎉", "😮"];
 export interface MediaState { mic: boolean; cam: boolean; hand: boolean; sharing: boolean }
 export interface Participant extends MediaState { id: string; name: string; member: string; initials: string; joinedAt: number }
 export interface ChatMessage { id: string; from: string; name: string; member: string; text: string; at: number }
-interface Room { people: Map<string, Participant>; chat: ChatMessage[]; recorders: Set<string> }
+interface Room { people: Map<string, Participant>; chat: ChatMessage[]; recorders: Set<string>; host: string; cohosts: Set<string>;
+  /** The team member who owns the host role: they get it back if they drop out and rejoin (e.g. after a reconnect). */
+  owner: string }
+
+/** Who runs the room: the host and the co-hosts they picked. Both can mute others; only the host can pick co-hosts. */
+export const rolesOf = (r: Room) => ({ host: r.host, cohosts: [...r.cohosts] });
+export const canMute = (r: Room, id: string) => r.host === id || r.cohosts.has(id);
+
+/**
+ * The next host when the host leaves: the longest-present co-host, else the longest-present
+ * team member, else the longest-present guest.
+ */
+export function nextHost(r: Room): string {
+  const byTime = [...r.people.values()].sort((a, b) => a.joinedAt - b.joinedAt);
+  return (byTime.find(p => r.cohosts.has(p.id)) ?? byTime.find(p => p.member) ?? byTime[0])?.id ?? "";
+}
 
 const rooms = new Map<string, Room>();
 
@@ -95,7 +111,13 @@ export function attachMeetings(server: HttpServer) {
       socket.leave(roomId);
       socket.to(roomId).emit("peer-left", { id: socket.id });
       if (r.recorders.delete(socket.id)) io.to(roomId).emit("recording", { recorders: recordersPayload(r) });
+      const wasCohost = r.cohosts.delete(socket.id);
       if (r.people.size === 0) rooms.delete(roomId);
+      else if (r.host === socket.id) {
+        r.host = nextHost(r);
+        r.cohosts.delete(r.host);
+        io.to(roomId).emit("roles", { ...rolesOf(r), change: { type: "host", id: r.host, by: null } });
+      } else if (wasCohost) io.to(roomId).emit("roles", rolesOf(r));
       roomId = null;
     }
 
@@ -105,7 +127,7 @@ export function attachMeetings(server: HttpServer) {
       const id = String(p.room || "");
       if (!ROOM_ID.test(id)) return done({ error: "That meeting link isn't valid." });
       leave();
-      const r = rooms.get(id) ?? { people: new Map(), chat: [], recorders: new Set<string>() };
+      const r: Room = rooms.get(id) ?? { people: new Map(), chat: [], recorders: new Set<string>(), host: "", cohosts: new Set<string>(), owner: "" };
       if (r.people.size >= MAX_PEOPLE) return done({ error: `This meeting is full (${MAX_PEOPLE} people).` });
       rooms.set(id, r);
       roomId = id;
@@ -115,7 +137,15 @@ export function attachMeetings(server: HttpServer) {
       r.people.set(socket.id, person);
       socket.join(id);
       socket.to(id).emit("peer-joined", person);
-      done({ self: person, peers: others, chat: r.chat, recorders: recordersPayload(r), iceServers: await getIceServers() });
+      if (!r.host || !r.people.has(r.host)) { r.host = socket.id; r.owner = person.member; } // whoever opens the room hosts it
+      else if (person.member && person.member === r.owner && r.host !== socket.id) {
+        // The host is back after dropping out: give the role back; whoever stood in stays a co-host.
+        r.cohosts.add(r.host);
+        r.cohosts.delete(socket.id);
+        r.host = socket.id;
+        socket.to(id).emit("roles", { ...rolesOf(r), change: { type: "host", id: r.host, by: null } });
+      }
+      done({ self: person, peers: others, chat: r.chat, recorders: recordersPayload(r), ...rolesOf(r), iceServers: await getIceServers() });
     });
 
     // Relay WebRTC offers, answers and ICE candidates to one person in the same room.
@@ -165,6 +195,42 @@ export function attachMeetings(server: HttpServer) {
       const msg = { from: socket.id, name: p.name };
       if (to === "all") socket.to(roomId).emit("ask-unmute", msg);
       else if (typeof to === "string" && r.people.has(to)) io.to(to).emit("ask-unmute", msg);
+    });
+
+    // The host and co-hosts can mute one person or everyone. Co-hosts can't mute the host.
+    // Only muting: nobody can switch on someone else's microphone (they get "ask to unmute" instead).
+    socket.on("mute", (payload: unknown) => {
+      const p = me(), r = room();
+      if (!p || !r || !roomId || !canMute(r, socket.id)) return;
+      const to = (payload as { to?: unknown })?.to;
+      const targets = to === "all" ? [...r.people.values()].filter(x => x.id !== socket.id)
+        : typeof to === "string" && to !== socket.id && r.people.has(to) ? [r.people.get(to)!] : [];
+      for (const t of targets) {
+        if (t.id === r.host && r.host !== socket.id) continue;
+        if (!t.mic) continue;
+        t.mic = false;
+        io.to(t.id).emit("force-mute", { by: p.name });
+        io.to(roomId).emit("peer-state", { id: t.id, state: media(t) });
+      }
+    });
+
+    // The host picks co-hosts, or hands the host role to someone else.
+    socket.on("set-cohost", (payload: unknown) => {
+      const p = me(), r = room();
+      const { id, on } = (payload ?? {}) as { id?: unknown; on?: unknown };
+      if (!p || !r || !roomId || r.host !== socket.id || typeof id !== "string" || id === socket.id || !r.people.has(id)) return;
+      if (on === true) r.cohosts.add(id); else r.cohosts.delete(id);
+      io.to(roomId).emit("roles", { ...rolesOf(r), change: { type: on === true ? "cohost" : "uncohost", id, by: p.name } });
+    });
+    socket.on("make-host", (payload: unknown) => {
+      const p = me(), r = room();
+      const id = (payload as { id?: unknown })?.id;
+      if (!p || !r || !roomId || r.host !== socket.id || typeof id !== "string" || id === socket.id || !r.people.has(id)) return;
+      r.host = id;
+      r.owner = r.people.get(id)!.member;
+      r.cohosts.delete(id);
+      r.cohosts.add(socket.id); // the old host stays a co-host
+      io.to(roomId).emit("roles", { ...rolesOf(r), change: { type: "host", id, by: p.name } });
     });
 
     socket.on("reaction", (payload: unknown) => {
